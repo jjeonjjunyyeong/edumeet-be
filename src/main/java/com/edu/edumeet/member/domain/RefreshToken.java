@@ -1,15 +1,15 @@
 package com.edu.edumeet.member.domain;
 
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.*;
 
-import java.time.LocalDateTime;
-
 @Entity
-@Table(name = "refresh_token",
+@Table(
+        name = "refresh_token",
         uniqueConstraints = {
-                @UniqueConstraint(columnNames = "member_id"),
-                @UniqueConstraint(columnNames = "token")
+            @UniqueConstraint(columnNames = "member_id"),
+            @UniqueConstraint(columnNames = "token")
         })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -50,11 +50,18 @@ public class RefreshToken {
 
     @Override
     public String toString() {
-        return "RefreshTokenEntity{" +
-                "id=" + id +
-                ", memberId=" + memberId +
-                ", token='" + (token != null ? token.substring(0, Math.min(token.length(), 20)) + "..." : "null") + '\'' +
-                ", expiration=" + expiration +
-                '}';
+        return "RefreshTokenEntity{"
+                + "id="
+                + id
+                + ", memberId="
+                + memberId
+                + ", token='"
+                + (token != null
+                        ? token.substring(0, Math.min(token.length(), 20)) + "..."
+                        : "null")
+                + '\''
+                + ", expiration="
+                + expiration
+                + '}';
     }
 }

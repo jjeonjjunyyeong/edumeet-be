@@ -2,9 +2,8 @@ package com.edu.edumeet.openvidu.domain;
 
 import com.edu.edumeet.classroom.domain.ClassRoom;
 import jakarta.persistence.*;
-import lombok.*;
-
 import java.time.LocalDateTime;
+import lombok.*;
 
 @Entity
 @Table(name = "meeting")
@@ -56,7 +55,8 @@ public class Meeting {
         this.s3url = newS3Url;
     }
 
-    @PrePersist @PreUpdate
+    @PrePersist
+    @PreUpdate
     private void validateTimes() {
         if (endTime != null && !endTime.isAfter(startTime)) {
             throw new IllegalArgumentException("endTime must be after startTime");

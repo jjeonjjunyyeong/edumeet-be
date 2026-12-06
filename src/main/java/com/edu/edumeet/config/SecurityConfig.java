@@ -12,9 +12,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.CorsUtils;
@@ -32,55 +32,58 @@ public class SecurityConfig {
     private final CustomOauth2UserService customOauth2UserService;
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config)
+            throws Exception {
         return config.getAuthenticationManager();
     }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         log.info("SecurityFilterChain 설정 시작");
-        
-        http
-                .httpBasic(AbstractHttpConfigurer::disable)
+
+        http.httpBasic(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-
-                .oauth2Login(oauth2 -> {
-                    log.info("OAuth2 로그인 설정 적용");
-                    oauth2
-                        .userInfoEndpoint(userInfo -> userInfo
-                                .userService(customOauth2UserService))
-                        .successHandler(customOAuth2SuccessHandler);
-                })
-
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(CorsUtils::isPreFlightRequest).permitAll()
-                        .requestMatchers(
-                                "/api/v1/members/signup",
-                                "/api/v1/members/login",
-                                "/api/v1/members/refresh",
-                                "/login/oauth2/success",
-                                "/oauth2/authorization/**",
-                                "/api/v1/oauth2/token",
-                                "/api/v1/oauth2/status",
-                                "/login/oauth2/code/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/api-docs/**",
-                                "/swagger-resources/**",
-                                "/webjars/**",
-                                "/api/v1/members/send-code",
-                                "/api/v1/members/verification",
-                                "/api/v1/members/check-email",
-                                "/api/v1/**"
-                        ).permitAll()
-                        .anyRequest().authenticated()
-                )
-
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .oauth2Login(
+                        oauth2 -> {
+                            log.info("OAuth2 로그인 설정 적용");
+                            oauth2.userInfoEndpoint(
+                                            userInfo ->
+                                                    userInfo.userService(customOauth2UserService))
+                                    .successHandler(customOAuth2SuccessHandler);
+                        })
+                .authorizeHttpRequests(
+                        authorize ->
+                                authorize
+                                        .requestMatchers(CorsUtils::isPreFlightRequest)
+                                        .permitAll()
+                                        .requestMatchers(
+                                                "/api/v1/members/signup",
+                                                "/api/v1/members/login",
+                                                "/api/v1/members/refresh",
+                                                "/login/oauth2/success",
+                                                "/oauth2/authorization/**",
+                                                "/api/v1/oauth2/token",
+                                                "/api/v1/oauth2/status",
+                                                "/login/oauth2/code/**",
+                                                "/swagger-ui/**",
+                                                "/swagger-ui.html",
+                                                "/api-docs/**",
+                                                "/swagger-resources/**",
+                                                "/webjars/**",
+                                                "/api/v1/members/send-code",
+                                                "/api/v1/members/verification",
+                                                "/api/v1/members/check-email",
+                                                "/api/v1/**")
+                                        .permitAll()
+                                        .anyRequest()
+                                        .authenticated())
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint))
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(
+                        jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

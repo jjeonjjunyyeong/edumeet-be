@@ -2,13 +2,12 @@ package com.edu.edumeet.member.service;
 
 import com.edu.edumeet.member.domain.RefreshToken;
 import com.edu.edumeet.member.repository.RefreshTokenRepository;
+import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Slf4j
 @Service
@@ -41,7 +40,8 @@ public class RefreshTokenService {
             savedToken = refreshTokenRepository.save(existing); // ✅ JpaRepository의 save(Entity) 사용
         } else {
             log.info("새로운 RefreshToken 저장 진행 - memberId: {}", memberId);
-            savedToken = refreshTokenRepository.save(refreshToken); // ✅ JpaRepository의 save(Entity) 사용
+            savedToken =
+                    refreshTokenRepository.save(refreshToken); // ✅ JpaRepository의 save(Entity) 사용
         }
 
         if (savedToken != null) {
@@ -56,11 +56,17 @@ public class RefreshTokenService {
     public RefreshToken update(Long memberId, RefreshToken refreshToken) {
         log.info("RefreshToken 업데이트 요청 - memberId: {}", memberId);
 
-        RefreshToken existingToken = refreshTokenRepository.findByMemberId(memberId)
-                .orElseThrow(() -> new IllegalArgumentException("해당 회원의 RefreshToken을 찾을 수 없습니다."));
+        RefreshToken existingToken =
+                refreshTokenRepository
+                        .findByMemberId(memberId)
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "해당 회원의 RefreshToken을 찾을 수 없습니다."));
 
         existingToken.updateToken(refreshToken.getToken(), refreshToken.getExpiration());
-        RefreshToken updatedToken = refreshTokenRepository.save(existingToken); // ✅ JpaRepository의 save(Entity) 사용
+        RefreshToken updatedToken =
+                refreshTokenRepository.save(existingToken); // ✅ JpaRepository의 save(Entity) 사용
 
         log.info("RefreshToken 업데이트 완료 - memberId: {}", memberId);
         return updatedToken;
@@ -83,8 +89,6 @@ public class RefreshTokenService {
 
     @Transactional(readOnly = true)
     public boolean isValid(String token, LocalDateTime now) {
-        return findByToken(token)
-                .map(refreshToken -> !refreshToken.isExpired(now))
-                .orElse(false);
+        return findByToken(token).map(refreshToken -> !refreshToken.isExpired(now)).orElse(false);
     }
 }

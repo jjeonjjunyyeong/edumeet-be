@@ -5,8 +5,6 @@ import com.edu.edumeet.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
-
 @Entity
 @Table(name = "assignment_file_upload")
 @Getter
@@ -62,7 +60,8 @@ public class AssignmentFileUploadJpaEntity extends BaseEntity {
     }
 
     // Attachment 도메인에서 엔티티로 변환
-    public static AssignmentFileUploadJpaEntity fromFileUpload(Attachment attachment, AssignmentJpaEntity assignment) {
+    public static AssignmentFileUploadJpaEntity fromFileUpload(
+            Attachment attachment, AssignmentJpaEntity assignment) {
         return AssignmentFileUploadJpaEntity.builder()
                 .assignment(assignment)
                 .uuid(attachment.getUuid())

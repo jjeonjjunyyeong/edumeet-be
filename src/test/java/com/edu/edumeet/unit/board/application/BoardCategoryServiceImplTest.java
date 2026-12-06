@@ -1,9 +1,18 @@
 package com.edu.edumeet.unit.board.application;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.edu.edumeet.board.application.BoardCategoryRepository;
 import com.edu.edumeet.board.application.BoardCategoryServiceImpl;
 import com.edu.edumeet.board.domain.BoardCategory;
 import com.edu.edumeet.board.presentation.dto.BoardCategoryDTO;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,24 +21,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class BoardCategoryServiceImplTest {
 
-    @Mock
-    private BoardCategoryRepository boardCategoryRepository;
+    @Mock private BoardCategoryRepository boardCategoryRepository;
 
-    @InjectMocks
-    private BoardCategoryServiceImpl boardCategoryService;
+    @InjectMocks private BoardCategoryServiceImpl boardCategoryService;
 
     private BoardCategory rootCategory;
     private BoardCategory subCategory;
@@ -39,58 +36,62 @@ class BoardCategoryServiceImplTest {
     @BeforeEach
     void setUp() {
         // 테스트용 도메인 객체 생성
-        rootCategory = BoardCategory.builder()
-                .id(1L)
-                .categoryName("루트 카테고리")
-                .description("루트 카테고리 설명")
-                .classId(1L)
-                .createdBy("admin")
-                .parentId(null)
-                .isActive(true)
-                .sortOrder(1)
-                .recommendThreshold(10)
-                .regDate(LocalDateTime.now())
-                .build();
+        rootCategory =
+                BoardCategory.builder()
+                        .id(1L)
+                        .categoryName("루트 카테고리")
+                        .description("루트 카테고리 설명")
+                        .classId(1L)
+                        .createdBy("admin")
+                        .parentId(null)
+                        .isActive(true)
+                        .sortOrder(1)
+                        .recommendThreshold(10)
+                        .regDate(LocalDateTime.now())
+                        .build();
 
-        subCategory = BoardCategory.builder()
-                .id(2L)
-                .categoryName("하위 카테고리")
-                .description("하위 카테고리 설명")
-                .classId(1L)
-                .createdBy("admin")
-                .parentId(1L)
-                .isActive(true)
-                .sortOrder(1)
-                .recommendThreshold(15)
-                .regDate(LocalDateTime.now())
-                .build();
+        subCategory =
+                BoardCategory.builder()
+                        .id(2L)
+                        .categoryName("하위 카테고리")
+                        .description("하위 카테고리 설명")
+                        .classId(1L)
+                        .createdBy("admin")
+                        .parentId(1L)
+                        .isActive(true)
+                        .sortOrder(1)
+                        .recommendThreshold(15)
+                        .regDate(LocalDateTime.now())
+                        .build();
 
         // 테스트용 DTO 객체 생성
-        rootCategoryDTO = BoardCategoryDTO.builder()
-                .id(1L)
-                .categoryName("루트 카테고리")
-                .description("루트 카테고리 설명")
-                .classId(1L)
-                .createdBy("admin")
-                .parentId(null)
-                .isActive(true)
-                .sortOrder(1)
-                .recommendThreshold(10)
-                .regDate(LocalDateTime.now())
-                .build();
+        rootCategoryDTO =
+                BoardCategoryDTO.builder()
+                        .id(1L)
+                        .categoryName("루트 카테고리")
+                        .description("루트 카테고리 설명")
+                        .classId(1L)
+                        .createdBy("admin")
+                        .parentId(null)
+                        .isActive(true)
+                        .sortOrder(1)
+                        .recommendThreshold(10)
+                        .regDate(LocalDateTime.now())
+                        .build();
 
-        subCategoryDTO = BoardCategoryDTO.builder()
-                .id(2L)
-                .categoryName("하위 카테고리")
-                .description("하위 카테고리 설명")
-                .classId(1L)
-                .createdBy("admin")
-                .parentId(1L)
-                .isActive(true)
-                .sortOrder(1)
-                .recommendThreshold(15)
-                .regDate(LocalDateTime.now())
-                .build();
+        subCategoryDTO =
+                BoardCategoryDTO.builder()
+                        .id(2L)
+                        .categoryName("하위 카테고리")
+                        .description("하위 카테고리 설명")
+                        .classId(1L)
+                        .createdBy("admin")
+                        .parentId(1L)
+                        .isActive(true)
+                        .sortOrder(1)
+                        .recommendThreshold(15)
+                        .regDate(LocalDateTime.now())
+                        .build();
     }
 
     @Test
@@ -139,17 +140,18 @@ class BoardCategoryServiceImplTest {
     @DisplayName("카테고리 수정 테스트")
     void modifyTest() {
         // given
-        BoardCategoryDTO updateDTO = BoardCategoryDTO.builder()
-                .id(1L)
-                .categoryName("수정된 카테고리")
-                .description("수정된 설명")
-                .classId(1L)
-                .createdBy("admin")
-                .parentId(null)
-                .isActive(true)
-                .sortOrder(1)
-                .recommendThreshold(20)
-                .build();
+        BoardCategoryDTO updateDTO =
+                BoardCategoryDTO.builder()
+                        .id(1L)
+                        .categoryName("수정된 카테고리")
+                        .description("수정된 설명")
+                        .classId(1L)
+                        .createdBy("admin")
+                        .parentId(null)
+                        .isActive(true)
+                        .sortOrder(1)
+                        .recommendThreshold(20)
+                        .build();
 
         when(boardCategoryRepository.findById(1L)).thenReturn(Optional.of(rootCategory));
 
@@ -175,7 +177,6 @@ class BoardCategoryServiceImplTest {
         verify(boardCategoryRepository).deleteById(1L);
     }
 
-
     @Test
     @DisplayName("하위 카테고리가 있는 카테고리 삭제 시 예외 발생 테스트")
     void removeWithSubCategoriesTest() {
@@ -192,7 +193,8 @@ class BoardCategoryServiceImplTest {
     @DisplayName("클래스별 카테고리 목록 조회 테스트")
     void getListByClassIdTest() {
         // given
-        when(boardCategoryRepository.findByClassId(1L)).thenReturn(Arrays.asList(rootCategory, subCategory));
+        when(boardCategoryRepository.findByClassId(1L))
+                .thenReturn(Arrays.asList(rootCategory, subCategory));
 
         // when
         List<BoardCategoryDTO> result = boardCategoryService.getListByClassId(1L);
@@ -237,11 +239,8 @@ class BoardCategoryServiceImplTest {
     void moveCategoryTest() {
         // given
         Long newParentId = 3L;
-        BoardCategory newParentCategory = BoardCategory.builder()
-                .id(3L)
-                .categoryName("새 부모 카테고리")
-                .classId(1L)
-                .build();
+        BoardCategory newParentCategory =
+                BoardCategory.builder().id(3L).categoryName("새 부모 카테고리").classId(1L).build();
 
         when(boardCategoryRepository.findById(2L)).thenReturn(Optional.of(subCategory));
         when(boardCategoryRepository.findById(3L)).thenReturn(Optional.of(newParentCategory));

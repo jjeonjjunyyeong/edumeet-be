@@ -50,6 +50,7 @@ public enum BoardType {
 
     /**
      * 좋아요 수에 따라 적절한 게시글 타입을 반환
+     *
      * @param favoriteCount 현재 좋아요 수
      * @param threshold 추천 기준값
      * @return 적절한 게시글 타입
@@ -58,6 +59,7 @@ public enum BoardType {
 
     /**
      * 특정 타입으로 전환 가능한지 확인
+     *
      * @param targetType 전환하려는 타입
      * @return 전환 가능 여부
      */
@@ -65,6 +67,7 @@ public enum BoardType {
 
     /**
      * 문자열을 BoardType으로 안전하게 변환
+     *
      * @param typeString 변환할 문자열
      * @param defaultType 변환 실패 시 기본값
      * @return BoardType
@@ -83,6 +86,7 @@ public enum BoardType {
 
     /**
      * 유효한 BoardType 문자열인지 확인
+     *
      * @param typeString 확인할 문자열
      * @return 유효 여부
      */

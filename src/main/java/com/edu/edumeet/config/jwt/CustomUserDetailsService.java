@@ -1,8 +1,8 @@
 package com.edu.edumeet.config.jwt;
 
 import com.edu.edumeet.member.domain.Member;
-import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.member.domain.SecurityMember;
+import com.edu.edumeet.member.repository.MemberRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -18,8 +18,10 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Member member = this.memberRepository.findByEmail(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        Member member =
+                this.memberRepository
+                        .findByEmail(username)
+                        .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         return SecurityMember.of(member);
     }
 }

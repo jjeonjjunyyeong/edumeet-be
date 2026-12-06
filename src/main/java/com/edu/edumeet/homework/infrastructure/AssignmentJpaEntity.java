@@ -3,13 +3,12 @@ package com.edu.edumeet.homework.infrastructure;
 import com.edu.edumeet.base.BaseEntity;
 import com.edu.edumeet.homework.domain.Assignment;
 import jakarta.persistence.*;
-import lombok.*;
-import org.hibernate.annotations.BatchSize;
-
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Getter
@@ -43,13 +42,21 @@ public class AssignmentJpaEntity extends BaseEntity {
     private LocalDateTime deletedAt;
 
     // 첨부파일 관계 (과제와 파일 업로드 간의 연관관계)
-    @OneToMany(mappedBy = "assignment", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OneToMany(
+            mappedBy = "assignment",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY)
     @BatchSize(size = 20) // N+1 문제 해결
     @Builder.Default
     private Set<AssignmentFileUploadJpaEntity> attachmentFiles = new HashSet<>();
 
     // 학생별 제출 현황
-    @OneToMany(mappedBy = "assignment", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OneToMany(
+            mappedBy = "assignment",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY)
     @BatchSize(size = 30) // 클래스당 평균 학생 수 고려하여 30으로 설정
     @Builder.Default
     private Set<StudentSubmissionStatusJpaEntity> studentSubmissionStatuses = new HashSet<>();
@@ -63,12 +70,14 @@ public class AssignmentJpaEntity extends BaseEntity {
                 .classId(this.classId)
                 .createdByEmail(this.createdByEmail)
                 .createdByName(this.createdByName)
-                .attachmentFiles(this.attachmentFiles.stream()
-                        .map(AssignmentFileUploadJpaEntity::toFileUpload)
-                        .collect(Collectors.toList()))
-                .studentSubmissionStatuses(this.studentSubmissionStatuses.stream()
-                        .map(StudentSubmissionStatusJpaEntity::toDomain)
-                        .collect(Collectors.toList()))
+                .attachmentFiles(
+                        this.attachmentFiles.stream()
+                                .map(AssignmentFileUploadJpaEntity::toFileUpload)
+                                .collect(Collectors.toList()))
+                .studentSubmissionStatuses(
+                        this.studentSubmissionStatuses.stream()
+                                .map(StudentSubmissionStatusJpaEntity::toDomain)
+                                .collect(Collectors.toList()))
                 .regDate(this.getRegDate())
                 .modDate(this.getModDate())
                 .deletedAt(this.deletedAt)
@@ -77,29 +86,38 @@ public class AssignmentJpaEntity extends BaseEntity {
 
     // 도메인 모델에서 JPA 엔티티로 변환
     public static AssignmentJpaEntity fromDomain(Assignment assignment) {
-        AssignmentJpaEntity entity = AssignmentJpaEntity.builder()
-                .id(assignment.getId())
-                .title(assignment.getTitle())
-                .description(assignment.getDescription())
-                .classId(assignment.getClassId())
-                .createdByEmail(assignment.getCreatedByEmail())
-                .createdByName(assignment.getCreatedByName())
-                .deletedAt(assignment.getDeletedAt())
-                .build();
+        AssignmentJpaEntity entity =
+                AssignmentJpaEntity.builder()
+                        .id(assignment.getId())
+                        .title(assignment.getTitle())
+                        .description(assignment.getDescription())
+                        .classId(assignment.getClassId())
+                        .createdByEmail(assignment.getCreatedByEmail())
+                        .createdByName(assignment.getCreatedByName())
+                        .deletedAt(assignment.getDeletedAt())
+                        .build();
 
         // 첨부파일 변환
         if (assignment.getAttachmentFiles() != null) {
-            Set<AssignmentFileUploadJpaEntity> fileEntities = assignment.getAttachmentFiles().stream()
-                    .map(fileUpload -> AssignmentFileUploadJpaEntity.fromFileUpload(fileUpload, entity))
-                    .collect(Collectors.toSet());
+            Set<AssignmentFileUploadJpaEntity> fileEntities =
+                    assignment.getAttachmentFiles().stream()
+                            .map(
+                                    fileUpload ->
+                                            AssignmentFileUploadJpaEntity.fromFileUpload(
+                                                    fileUpload, entity))
+                            .collect(Collectors.toSet());
             entity.attachmentFiles = fileEntities;
         }
 
         // 학생 제출 현황 변환
         if (assignment.getStudentSubmissionStatuses() != null) {
-            Set<StudentSubmissionStatusJpaEntity> statusEntities = assignment.getStudentSubmissionStatuses().stream()
-                    .map(status -> StudentSubmissionStatusJpaEntity.fromDomain(status, entity))
-                    .collect(Collectors.toSet());
+            Set<StudentSubmissionStatusJpaEntity> statusEntities =
+                    assignment.getStudentSubmissionStatuses().stream()
+                            .map(
+                                    status ->
+                                            StudentSubmissionStatusJpaEntity.fromDomain(
+                                                    status, entity))
+                            .collect(Collectors.toSet());
             entity.studentSubmissionStatuses = statusEntities;
         }
 

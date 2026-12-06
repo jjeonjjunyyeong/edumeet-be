@@ -1,14 +1,13 @@
 package com.edu.edumeet.openvidu.controller;
 
 import com.edu.edumeet.openvidu.service.MeetingSummaryService;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/meeting")
@@ -27,13 +26,29 @@ public class MeetingSummaryController {
             @RequestParam(value = "summary_pdf", required = false) MultipartFile summaryPdf) {
 
         log.info("📝 파이썬에서 요약본 업로드 요청 - classId: {}, meetingId: {}", classId, meetingIdParam);
-        
+
         // 파라미터 디버깅
         log.info("🔍 파라미터 디버깅:");
         log.info("  - classIdParam: '{}'", classIdParam);
         log.info("  - meetingIdParam: '{}'", meetingIdParam);
-        log.info("  - summaryMd: {}", summaryMd != null ? "NOT NULL (size: " + summaryMd.getSize() + ", name: " + summaryMd.getOriginalFilename() + ")" : "NULL");
-        log.info("  - summaryPdf: {}", summaryPdf != null ? "NOT NULL (size: " + summaryPdf.getSize() + ", name: " + summaryPdf.getOriginalFilename() + ")" : "NULL");
+        log.info(
+                "  - summaryMd: {}",
+                summaryMd != null
+                        ? "NOT NULL (size: "
+                                + summaryMd.getSize()
+                                + ", name: "
+                                + summaryMd.getOriginalFilename()
+                                + ")"
+                        : "NULL");
+        log.info(
+                "  - summaryPdf: {}",
+                summaryPdf != null
+                        ? "NOT NULL (size: "
+                                + summaryPdf.getSize()
+                                + ", name: "
+                                + summaryPdf.getOriginalFilename()
+                                + ")"
+                        : "NULL");
 
         Map<String, Object> response = new HashMap<>();
 
@@ -51,27 +66,33 @@ public class MeetingSummaryController {
             // 파일 검증 - MD 또는 PDF 중 하나는 있어야 함 (빈 파일도 일단 허용)
             boolean hasMdFile = summaryMd != null && summaryMd.getOriginalFilename() != null;
             boolean hasPdfFile = summaryPdf != null && summaryPdf.getOriginalFilename() != null;
-            
+
             log.info("📋 파일 검증 결과: hasMdFile={}, hasPdfFile={}", hasMdFile, hasPdfFile);
-            
+
             if (!hasMdFile && !hasPdfFile) {
                 response.put("success", false);
-                response.put("message", "업로드할 파일이 없습니다. Markdown(.md) 또는 PDF(.pdf) 파일 중 하나는 필요합니다.");
+                response.put(
+                        "message", "업로드할 파일이 없습니다. Markdown(.md) 또는 PDF(.pdf) 파일 중 하나는 필요합니다.");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 업로드되는 파일 정보 로깅 (크기 포함)
-            String fileInfo = String.format("업로드 파일: %s%s", 
-                hasMdFile ? String.format("MD(%d bytes) ", summaryMd.getSize()) : "", 
-                hasPdfFile ? String.format("PDF(%d bytes)", summaryPdf.getSize()) : "");
+            String fileInfo =
+                    String.format(
+                            "업로드 파일: %s%s",
+                            hasMdFile ? String.format("MD(%d bytes) ", summaryMd.getSize()) : "",
+                            hasPdfFile ? String.format("PDF(%d bytes)", summaryPdf.getSize()) : "");
             log.info("📁 {}", fileInfo);
-            
-            log.info("🔍 서비스 호출 전 - meetingSummaryService: {}", meetingSummaryService != null ? "OK" : "NULL");
+
+            log.info(
+                    "🔍 서비스 호출 전 - meetingSummaryService: {}",
+                    meetingSummaryService != null ? "OK" : "NULL");
 
             // 요약본 업로드 처리
-            Map<String, String> uploadResult = meetingSummaryService.uploadSummaryFiles(
-                    classId, meetingId, summaryMd, summaryPdf);
-                    
+            Map<String, String> uploadResult =
+                    meetingSummaryService.uploadSummaryFiles(
+                            classId, meetingId, summaryMd, summaryPdf);
+
             log.info("✅ 서비스 호출 완료 - uploadResult: {}", uploadResult);
 
             response.put("success", true);
@@ -79,14 +100,21 @@ public class MeetingSummaryController {
             response.put("class_id", classId);
             response.put("meeting_id", uploadResult.get("meeting_id"));
             response.put("uploaded_files", uploadResult);
-            
+
             // 어떤 파일이 업로드되었는지 응답에 포함
-            response.put("file_types", 
-                String.format("%s%s", 
-                    uploadResult.containsKey("summary_md_url") ? "MD " : "",
-                    uploadResult.containsKey("summary_pdf_url") ? "PDF" : "").trim());
-            response.put("primary_file", 
-                uploadResult.get("s3_url") != null && uploadResult.get("s3_url").contains(".pdf") ? "PDF" : "MD");
+            response.put(
+                    "file_types",
+                    String.format(
+                                    "%s%s",
+                                    uploadResult.containsKey("summary_md_url") ? "MD " : "",
+                                    uploadResult.containsKey("summary_pdf_url") ? "PDF" : "")
+                            .trim());
+            response.put(
+                    "primary_file",
+                    uploadResult.get("s3_url") != null
+                                    && uploadResult.get("s3_url").contains(".pdf")
+                            ? "PDF"
+                            : "MD");
 
             log.info("✅ 요약본 업로드 성공 - classId: {}, 결과: {}", classId, uploadResult);
 

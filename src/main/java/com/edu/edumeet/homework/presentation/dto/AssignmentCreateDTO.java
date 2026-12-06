@@ -1,21 +1,16 @@
 package com.edu.edumeet.homework.presentation.dto;
 
-import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
-
-/**
- * 과제 생성 DTO
- */
+/** 과제 생성 DTO */
 @Schema(description = "과제 생성 정보")
 @Data
 @Builder

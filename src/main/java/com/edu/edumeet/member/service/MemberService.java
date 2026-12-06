@@ -2,8 +2,6 @@ package com.edu.edumeet.member.service;
 
 import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.email.presentation.dto.request.EmailRequest;
-import com.edu.edumeet.member.repository.MemberRepository;
-import com.edu.edumeet.member.repository.RefreshTokenRepository;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.domain.RefreshToken;
 import com.edu.edumeet.member.dto.request.LoginRequestDto;
@@ -11,7 +9,11 @@ import com.edu.edumeet.member.dto.request.RefreshTokenRequest;
 import com.edu.edumeet.member.dto.request.SignupRequestDto;
 import com.edu.edumeet.member.dto.response.SignupResponseDto;
 import com.edu.edumeet.member.dto.response.TokenResponseDto;
+import com.edu.edumeet.member.repository.MemberRepository;
+import com.edu.edumeet.member.repository.RefreshTokenRepository;
 import jakarta.transaction.Transactional;
+import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,9 +22,6 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Slf4j
 @Service
@@ -44,7 +43,7 @@ public class MemberService {
 
         Member member = Member.create(email, rawPassword, nickname, passwordEncoder);
         Member savedMember = memberRepository.save(member);
-        
+
         log.info("회원가입 완료 - 생성된 id: {}, email: {}", savedMember.getId(), email);
     }
 
@@ -56,8 +55,10 @@ public class MemberService {
 
         authenticate(email, password);
 
-        Member member = memberRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회원입니다."));
+        Member member =
+                memberRepository
+                        .findByEmail(email)
+                        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회원입니다."));
 
         if (member.getId() == null) {
             log.error("조회된 Member의 ID가 null입니다! - email: {}", email);
@@ -67,29 +68,29 @@ public class MemberService {
         log.info("회원 정보 조회 성공 - memberId: {}, email: {}", member.getId(), member.getEmail());
 
         String accessToken = jwtService.generateAccessToken(member.getId(), member.getEmail());
-        String refreshTokenValue = jwtService.generateRefreshToken(member.getId(), member.getEmail());
+        String refreshTokenValue =
+                jwtService.generateRefreshToken(member.getId(), member.getEmail());
 
         log.info("JWT 토큰 생성 완료 - memberId: {}", member.getId());
 
-        LocalDateTime refreshTokenExpiration = LocalDateTime.now()
-                .plusSeconds(jwtService.getRefreshTokenExpTime() / 1000);
+        LocalDateTime refreshTokenExpiration =
+                LocalDateTime.now().plusSeconds(jwtService.getRefreshTokenExpTime() / 1000);
 
-        RefreshToken refreshToken = RefreshToken.create(
-                member.getId(), 
-                refreshTokenValue, 
-                refreshTokenExpiration
-        );
+        RefreshToken refreshToken =
+                RefreshToken.create(member.getId(), refreshTokenValue, refreshTokenExpiration);
 
-        log.info("RefreshToken 엔티티 생성 완료 - memberId: {}, expiration: {}",
-                member.getId(), refreshTokenExpiration);
+        log.info(
+                "RefreshToken 엔티티 생성 완료 - memberId: {}, expiration: {}",
+                member.getId(),
+                refreshTokenExpiration);
 
         try {
             log.info("RefreshToken 저장 시작 - memberId: {}", member.getId());
             saveOrUpdateRefreshToken(member.getId(), refreshToken);
             log.info("RefreshToken 저장 성공 - memberId: {}", member.getId());
         } catch (Exception e) {
-            log.error("RefreshToken 저장 실패 - memberId: {}, member 객체: {}",
-                    member.getId(), member, e);
+            log.error(
+                    "RefreshToken 저장 실패 - memberId: {}, member 객체: {}", member.getId(), member, e);
             throw new RuntimeException("로그인 처리 중 오류가 발생했습니다.", e);
         }
 
@@ -116,8 +117,11 @@ public class MemberService {
 
         log.info("토큰에서 추출한 정보 - memberId: {}, email: {}", memberId, email);
 
-        RefreshToken storedRefreshToken = refreshTokenRepository.findByMemberId(memberId)
-                .orElseThrow(() -> new IllegalArgumentException("저장된 RefreshToken을 찾을 수 없습니다."));
+        RefreshToken storedRefreshToken =
+                refreshTokenRepository
+                        .findByMemberId(memberId)
+                        .orElseThrow(
+                                () -> new IllegalArgumentException("저장된 RefreshToken을 찾을 수 없습니다."));
 
         if (!storedRefreshToken.getToken().equals(refreshTokenValue)) {
             throw new IllegalArgumentException("유효하지 않은 RefreshToken입니다.");
@@ -140,13 +144,17 @@ public class MemberService {
     }
 
     public Member getMemberByEmail(String email) {
-        return memberRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("해당 이메일의 사용자를 찾을 수 없습니다: " + email));
+        return memberRepository
+                .findByEmail(email)
+                .orElseThrow(
+                        () -> new IllegalArgumentException("해당 이메일의 사용자를 찾을 수 없습니다: " + email));
     }
 
     public Member getMemberById(Long memberId) {
-        return memberRepository.findById(memberId)
-                .orElseThrow(() -> new IllegalArgumentException("해당 ID의 사용자를 찾을 수 없습니다: " + memberId));
+        return memberRepository
+                .findById(memberId)
+                .orElseThrow(
+                        () -> new IllegalArgumentException("해당 ID의 사용자를 찾을 수 없습니다: " + memberId));
     }
 
     public void logout(Long memberId) {
@@ -176,10 +184,12 @@ public class MemberService {
         log.info("검색 결과 - 총 {}명의 회원을 찾았습니다.", members.size());
 
         return members.stream()
-                .map(member -> SignupResponseDto.builder()
-                        .email(member.getEmail())
-                        .nickname(member.getNickname())
-                        .build())
+                .map(
+                        member ->
+                                SignupResponseDto.builder()
+                                        .email(member.getEmail())
+                                        .nickname(member.getNickname())
+                                        .build())
                 .toList();
     }
 
@@ -192,8 +202,7 @@ public class MemberService {
     private void authenticate(String email, String password) {
         try {
             authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, password)
-            );
+                    new UsernamePasswordAuthenticationToken(email, password));
         } catch (DisabledException e) {
             log.warn("비활성화된 계정 로그인 시도: {}", email);
             throw new IllegalArgumentException("비활성화된 계정입니다.");
@@ -208,8 +217,10 @@ public class MemberService {
 
     private void saveOrUpdateRefreshToken(Long memberId, RefreshToken refreshToken) {
         if (refreshTokenRepository.existsByMemberId(memberId)) {
-            RefreshToken existingToken = refreshTokenRepository.findByMemberId(memberId)
-                    .orElseThrow(() -> new RuntimeException("RefreshToken 조회 실패"));
+            RefreshToken existingToken =
+                    refreshTokenRepository
+                            .findByMemberId(memberId)
+                            .orElseThrow(() -> new RuntimeException("RefreshToken 조회 실패"));
             existingToken.updateToken(refreshToken.getToken(), refreshToken.getExpiration());
             refreshTokenRepository.save(existingToken);
         } else {

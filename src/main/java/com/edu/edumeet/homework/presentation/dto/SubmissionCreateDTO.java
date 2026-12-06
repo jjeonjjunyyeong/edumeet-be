@@ -3,17 +3,13 @@ package com.edu.edumeet.homework.presentation.dto;
 import com.edu.edumeet.attachment.domain.Attachment;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
-
-/**
- * 제출물 생성 DTO
- */
+/** 제출물 생성 DTO */
 @Schema(description = "제출물 생성 정보")
 @Data
 @Builder

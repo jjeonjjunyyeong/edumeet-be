@@ -1,9 +1,8 @@
 package com.edu.edumeet.attachment.domain;
 
+import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Getter;
-
-import java.time.LocalDateTime;
 
 @Getter
 @Builder
@@ -11,12 +10,12 @@ public class Attachment implements Comparable<Attachment> {
     private Long id;
     private String uuid;
     private String fileName;
-    private int ord; //순서
-    private boolean img; //이미지 여부 썸네일 있으면 true
+    private int ord; // 순서
+    private boolean img; // 이미지 여부 썸네일 있으면 true
     private Long fileSize;
     private String contentType;
     private String domain; // board classroom 등등
-    private Long referenceId; //참조 id
+    private Long referenceId; // 참조 id
     private LocalDateTime uploadedAt;
     private String uploadedBy;
 
@@ -40,5 +39,4 @@ public class Attachment implements Comparable<Attachment> {
     public int compareTo(Attachment other) {
         return this.ord - other.ord;
     }
-
 }

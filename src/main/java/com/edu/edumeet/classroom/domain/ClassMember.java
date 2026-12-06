@@ -1,11 +1,8 @@
 package com.edu.edumeet.classroom.domain;
 
 import com.edu.edumeet.member.domain.Member;
-
 import jakarta.persistence.*;
 import lombok.*;
-
-import java.util.List;
 
 @Entity
 @Table(name = "class_member")
