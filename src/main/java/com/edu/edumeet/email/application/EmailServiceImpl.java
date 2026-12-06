@@ -1,20 +1,15 @@
 package com.edu.edumeet.email.application;
 
-
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import java.util.Random;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-
-import java.util.Random;
-
-
 
 @Service
 @RequiredArgsConstructor
@@ -26,7 +21,6 @@ public class EmailServiceImpl {
 
     @Value("${spring.mail.username}")
     private String senderEmail;
-
 
     // 랜덤으로 숫자 생성
     public String createNumber() {
@@ -68,7 +62,6 @@ public class EmailServiceImpl {
         return message;
     }
 
-
     @Async("mailExecutor")
     // 메일 발송
     public void sendEmail(String email) throws MessagingException {
@@ -78,8 +71,5 @@ public class EmailServiceImpl {
 
         javaMailSender.send(message); // 메일 발송
         authCodeService.saveAuthCode(email, number); // 인증 코드 Redis 저장.
-
-
     }
-
 }

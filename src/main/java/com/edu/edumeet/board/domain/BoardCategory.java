@@ -1,11 +1,9 @@
 package com.edu.edumeet.board.domain;
 
-import lombok.*;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
+import lombok.*;
 
 @Getter
 @Builder
@@ -18,17 +16,14 @@ public class BoardCategory {
     private String description;
     private Long classId;
     private String createdBy;
-    private Long parentId;         // 부모 카테고리 ID (인접 리스트 방식)
+    private Long parentId; // 부모 카테고리 ID (인접 리스트 방식)
     private boolean isActive;
     private int sortOrder;
     private LocalDateTime regDate;
-    
-    @Builder.Default
-    private int recommendThreshold = 10;  // 추천 게시글로 지정되는 기준값 (기본값 10)
 
+    @Builder.Default private int recommendThreshold = 10; // 추천 게시글로 지정되는 기준값 (기본값 10)
 
-    @Builder.Default
-    private List<BoardCategory> children = new ArrayList<>();
+    @Builder.Default private List<BoardCategory> children = new ArrayList<>();
 
     // 카테고리명 변경
     public BoardCategory changeName(String newName) {
@@ -109,13 +104,13 @@ public class BoardCategory {
         if (parentId == null) return 1;
         return 2; // 현재는 2단계만 지원
     }
-    
+
     // 추천 게시글 기준값 변경
     public BoardCategory changeRecommendThreshold(int newThreshold) {
         if (newThreshold < 0) {
             throw new IllegalArgumentException("추천 게시글 기준값은 0 이상이어야 합니다.");
         }
-        
+
         return BoardCategory.builder()
                 .id(this.id)
                 .categoryName(this.categoryName)

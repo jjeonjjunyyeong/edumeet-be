@@ -1,18 +1,15 @@
 package com.edu.edumeet.member.domain;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-
-
 public class CustomOauth2UserDetails implements UserDetails, OAuth2User {
-    @Getter
-    private final Member member;
+    @Getter private final Member member;
     private Map<String, Object> attributes;
 
     public CustomOauth2UserDetails(Member member, Map<String, Object> attributes) {
@@ -20,7 +17,6 @@ public class CustomOauth2UserDetails implements UserDetails, OAuth2User {
         this.member = member;
         this.attributes = attributes;
     }
-
 
     @Override
     public Map<String, Object> getAttributes() {
@@ -66,5 +62,4 @@ public class CustomOauth2UserDetails implements UserDetails, OAuth2User {
     public boolean isEnabled() {
         return true;
     }
-
 }

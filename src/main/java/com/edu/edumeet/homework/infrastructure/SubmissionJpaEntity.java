@@ -4,13 +4,12 @@ import com.edu.edumeet.base.BaseEntity;
 import com.edu.edumeet.homework.domain.Submission;
 import com.edu.edumeet.homework.domain.SubmissionStatus;
 import jakarta.persistence.*;
-import lombok.*;
-import org.hibernate.annotations.BatchSize;
-
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Getter
@@ -45,7 +44,11 @@ public class SubmissionJpaEntity extends BaseEntity {
     private LocalDateTime deletedAt;
 
     // 제출물 파일들
-    @OneToMany(mappedBy = "submission", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OneToMany(
+            mappedBy = "submission",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY)
     @BatchSize(size = 10) // 제출물당 첨부파일은 보통 적으므로 10으로 설정
     @Builder.Default
     private Set<SubmissionFileUploadJpaEntity> submissionFiles = new HashSet<>();
@@ -59,9 +62,10 @@ public class SubmissionJpaEntity extends BaseEntity {
                 .classMemberName(this.classMemberName)
                 .content(this.content)
                 .status(this.status)
-                .submissionFiles(this.submissionFiles.stream()
-                        .map(SubmissionFileUploadJpaEntity::toFileUpload)
-                        .collect(Collectors.toList()))
+                .submissionFiles(
+                        this.submissionFiles.stream()
+                                .map(SubmissionFileUploadJpaEntity::toFileUpload)
+                                .collect(Collectors.toList()))
                 .regDate(this.getRegDate())
                 .modDate(this.getModDate())
                 .deletedAt(this.deletedAt)
@@ -70,21 +74,26 @@ public class SubmissionJpaEntity extends BaseEntity {
 
     // 도메인 모델에서 JPA 엔티티로 변환
     public static SubmissionJpaEntity fromDomain(Submission submission) {
-        SubmissionJpaEntity entity = SubmissionJpaEntity.builder()
-                .id(submission.getId())
-                .assignmentId(submission.getAssignmentId())
-                .classMemberEmail(submission.getClassMemberEmail())
-                .classMemberName(submission.getClassMemberName())
-                .content(submission.getContent())
-                .status(submission.getStatus())
-                .deletedAt(submission.getDeletedAt())
-                .build();
+        SubmissionJpaEntity entity =
+                SubmissionJpaEntity.builder()
+                        .id(submission.getId())
+                        .assignmentId(submission.getAssignmentId())
+                        .classMemberEmail(submission.getClassMemberEmail())
+                        .classMemberName(submission.getClassMemberName())
+                        .content(submission.getContent())
+                        .status(submission.getStatus())
+                        .deletedAt(submission.getDeletedAt())
+                        .build();
 
         // 제출물 파일 변환
         if (submission.getSubmissionFiles() != null) {
-            Set<SubmissionFileUploadJpaEntity> fileEntities = submission.getSubmissionFiles().stream()
-                    .map(fileUpload -> SubmissionFileUploadJpaEntity.fromFileUpload(fileUpload, entity))
-                    .collect(Collectors.toSet());
+            Set<SubmissionFileUploadJpaEntity> fileEntities =
+                    submission.getSubmissionFiles().stream()
+                            .map(
+                                    fileUpload ->
+                                            SubmissionFileUploadJpaEntity.fromFileUpload(
+                                                    fileUpload, entity))
+                            .collect(Collectors.toSet());
             entity.submissionFiles = fileEntities;
         }
 

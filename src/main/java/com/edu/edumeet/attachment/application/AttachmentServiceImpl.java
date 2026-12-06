@@ -1,35 +1,34 @@
 package com.edu.edumeet.attachment.application;
 
 import com.edu.edumeet.attachment.domain.Attachment;
+import com.edu.edumeet.attachment.presentation.AttachmentService;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentResultDTO;
 import com.edu.edumeet.s3.util.LocalUploader;
 import com.edu.edumeet.s3.util.S3Uploader;
-import com.edu.edumeet.attachment.presentation.AttachmentService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
-
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.File;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
 @Log4j2
 public class AttachmentServiceImpl implements AttachmentService {
-    
+
     // ... 기존 필드들
-    
+
     private final LocalUploader localUploader;
     private final S3Uploader s3Uploader;
-    
+
     @Override
-    public List<Attachment> uploadFiles(List<MultipartFile> files, String domain, Long referenceId) {
+    public List<Attachment> uploadFiles(
+            List<MultipartFile> files, String domain, Long referenceId) {
         // ... 기존 업로드 로직 유지
-        
+
         // 기존 코드 그대로 사용하되, 로그에 S3 URL 추가
         List<Attachment> uploadedFiles = new ArrayList<>();
         int order = 0;
@@ -42,38 +41,56 @@ public class AttachmentServiceImpl implements AttachmentService {
                 String uuid = extractUuidFromPath(localPaths.get(0));
 
                 // S3로 업로드
-                List<String> s3Urls = localPaths.stream()
-                        .map(path -> domain != null ? s3Uploader.upload(path, domain) : s3Uploader.upload(path))
-                        .collect(Collectors.toList());
+                List<String> s3Urls =
+                        localPaths.stream()
+                                .map(
+                                        path ->
+                                                domain != null
+                                                        ? s3Uploader.upload(path, domain)
+                                                        : s3Uploader.upload(path))
+                                .collect(Collectors.toList());
 
                 boolean isImage = s3Urls.size() > 1;
-                
-                log.debug("파일 업로드 처리 - 파일명: {}, 로컬경로수: {}, S3URL수: {}, 이미지여부: {}", 
-                        originalName, localPaths.size(), s3Urls.size(), isImage);
 
-                Attachment attachment = Attachment.builder()
-                        .uuid(uuid)
-                        .fileName(originalName)
-                        .ord(order++)
-                        .img(isImage)
-                        .fileSize(multipartFile.getSize())
-                        .contentType(multipartFile.getContentType())
-                        .domain(domain)
-                        .referenceId(referenceId)
-                        .uploadedAt(LocalDateTime.now())
-                        .build();
+                log.debug(
+                        "파일 업로드 처리 - 파일명: {}, 로컬경로수: {}, S3URL수: {}, 이미지여부: {}",
+                        originalName,
+                        localPaths.size(),
+                        s3Urls.size(),
+                        isImage);
+
+                Attachment attachment =
+                        Attachment.builder()
+                                .uuid(uuid)
+                                .fileName(originalName)
+                                .ord(order++)
+                                .img(isImage)
+                                .fileSize(multipartFile.getSize())
+                                .contentType(multipartFile.getContentType())
+                                .domain(domain)
+                                .referenceId(referenceId)
+                                .uploadedAt(LocalDateTime.now())
+                                .build();
 
                 // S3 URL 정보 로그 추가
-                String originalUrl = domain != null ? 
-                        s3Uploader.getDomainOriginalUrl(domain, uuid, originalName) :
-                        s3Uploader.getOriginalUrl(uuid, originalName);
-                String thumbnailUrl = isImage ? 
-                        (domain != null ? 
-                                s3Uploader.getDomainThumbnailUrl(domain, uuid, originalName) :
-                                s3Uploader.getThumbnailUrl(uuid, originalName)) : null;
-                
-                log.info("파일 업로드 완료 - UUID: {}, 이미지: {}, 원본URL: {}, 썸네일URL: {}", 
-                        uuid, isImage, originalUrl, thumbnailUrl);
+                String originalUrl =
+                        domain != null
+                                ? s3Uploader.getDomainOriginalUrl(domain, uuid, originalName)
+                                : s3Uploader.getOriginalUrl(uuid, originalName);
+                String thumbnailUrl =
+                        isImage
+                                ? (domain != null
+                                        ? s3Uploader.getDomainThumbnailUrl(
+                                                domain, uuid, originalName)
+                                        : s3Uploader.getThumbnailUrl(uuid, originalName))
+                                : null;
+
+                log.info(
+                        "파일 업로드 완료 - UUID: {}, 이미지: {}, 원본URL: {}, 썸네일URL: {}",
+                        uuid,
+                        isImage,
+                        originalUrl,
+                        thumbnailUrl);
 
                 uploadedFiles.add(attachment);
             }
@@ -81,28 +98,27 @@ public class AttachmentServiceImpl implements AttachmentService {
 
         return uploadedFiles;
     }
-    
+
     //  Attachment → AttachmentResultDTO 변환 메서드 추가
     public List<AttachmentResultDTO> convertToUploadResultDTOs(List<Attachment> attachments) {
         return attachments.stream()
                 .map(this::convertToUploadResultDTO)
                 .collect(Collectors.toList());
     }
-    
+
     private AttachmentResultDTO convertToUploadResultDTO(Attachment attachment) {
-        String originalUrl = s3Uploader.getDomainOriginalUrl(
-                attachment.getDomain(),
-                attachment.getUuid(),
-                attachment.getFileName()
-        );
-        
-        String thumbnailUrl = attachment.isImg() ?
-                s3Uploader.getDomainThumbnailUrl(
-                        attachment.getDomain(),
-                        attachment.getUuid(),
-                        attachment.getFileName()
-                ) : null;
-        
+        String originalUrl =
+                s3Uploader.getDomainOriginalUrl(
+                        attachment.getDomain(), attachment.getUuid(), attachment.getFileName());
+
+        String thumbnailUrl =
+                attachment.isImg()
+                        ? s3Uploader.getDomainThumbnailUrl(
+                                attachment.getDomain(),
+                                attachment.getUuid(),
+                                attachment.getFileName())
+                        : null;
+
         return AttachmentResultDTO.builder()
                 .uuid(attachment.getUuid())
                 .fileName(attachment.getFileName())
@@ -113,11 +129,11 @@ public class AttachmentServiceImpl implements AttachmentService {
                 .referenceId(attachment.getReferenceId())
                 .uploadedAt(attachment.getUploadedAt())
                 .uploadedBy("system") // 또는 현재 사용자
-                .originalUrl(originalUrl)      //  S3 URL 설정!
-                .thumbnailUrl(thumbnailUrl)    //  S3 URL 설정!
+                .originalUrl(originalUrl) //  S3 URL 설정!
+                .thumbnailUrl(thumbnailUrl) //  S3 URL 설정!
                 .build();
     }
-    
+
     // ... 기존 메서드들
     @Override
     public Map<String, Object> getFileInfo(String fileName) {
@@ -149,7 +165,8 @@ public class AttachmentServiceImpl implements AttachmentService {
                 if (fileName.contains("_")) {
                     String uuid = fileName.substring(0, fileName.indexOf('_'));
                     String originalFileName = fileName.substring(fileName.indexOf('_') + 1);
-                    String thumbnailFileName = s3Uploader.createThumbnailFileName(uuid, originalFileName);
+                    String thumbnailFileName =
+                            s3Uploader.createThumbnailFileName(uuid, originalFileName);
                     s3Uploader.removeS3File(thumbnailFileName);
                 } else {
                     // 기존 방식 유지 (하위 호환성)
@@ -183,9 +200,11 @@ public class AttachmentServiceImpl implements AttachmentService {
     private String extractUuidFromPath(String filePath) {
         String fileName = new File(filePath).getName();
         int underscoreIndex = fileName.indexOf('_');
-        return underscoreIndex > 0 ? fileName.substring(0, underscoreIndex) : UUID.randomUUID().toString();
+        return underscoreIndex > 0
+                ? fileName.substring(0, underscoreIndex)
+                : UUID.randomUUID().toString();
     }
-    
+
     // S3 URL 생성 헬퍼 메서드 - S3Uploader 활용
     private String getS3Url(String fileName) {
         // UUID_파일명 형식인지 확인

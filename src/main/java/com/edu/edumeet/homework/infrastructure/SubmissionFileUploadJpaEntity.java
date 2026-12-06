@@ -5,8 +5,6 @@ import com.edu.edumeet.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
-
 @Entity
 @Table(name = "submission_file_upload")
 @Getter
@@ -23,7 +21,7 @@ public class SubmissionFileUploadJpaEntity extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "submission_id")
     private SubmissionJpaEntity submission;
-    
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_submission_status_id")
     private StudentSubmissionStatusJpaEntity studentSubmissionStatus;
@@ -66,7 +64,8 @@ public class SubmissionFileUploadJpaEntity extends BaseEntity {
     }
 
     // Attachment 도메인에서 엔티티로 변환 (Submission용)
-    public static SubmissionFileUploadJpaEntity fromFileUpload(Attachment attachment, SubmissionJpaEntity submission) {
+    public static SubmissionFileUploadJpaEntity fromFileUpload(
+            Attachment attachment, SubmissionJpaEntity submission) {
         return SubmissionFileUploadJpaEntity.builder()
                 .submission(submission)
                 .uuid(attachment.getUuid())
@@ -80,9 +79,10 @@ public class SubmissionFileUploadJpaEntity extends BaseEntity {
                 .domain(attachment.getDomain())
                 .build();
     }
-    
+
     // Attachment 도메인에서 엔티티로 변환 (StudentSubmissionStatus용)
-    public static SubmissionFileUploadJpaEntity fromAttachment(Attachment attachment, StudentSubmissionStatusJpaEntity studentSubmissionStatus) {
+    public static SubmissionFileUploadJpaEntity fromAttachment(
+            Attachment attachment, StudentSubmissionStatusJpaEntity studentSubmissionStatus) {
         return SubmissionFileUploadJpaEntity.builder()
                 .studentSubmissionStatus(studentSubmissionStatus)
                 .uuid(attachment.getUuid())

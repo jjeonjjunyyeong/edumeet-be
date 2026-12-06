@@ -1,9 +1,12 @@
 package com.edu.edumeet.reply.infrastructure;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.infrastructure.BoardJpaEntity;
 import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
 import com.edu.edumeet.reply.domain.Reply;
+import java.util.UUID;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -13,10 +16,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 @SpringBootTest
 @Log4j2
 @Transactional
@@ -24,11 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class ReplyRepositoryTests {
 
-    @Autowired
-    private ReplyJpaRepository replyJpaRepository;
+    @Autowired private ReplyJpaRepository replyJpaRepository;
 
-    @Autowired
-    private BoardJpaRepository boardJpaRepository;
+    @Autowired private BoardJpaRepository boardJpaRepository;
 
     // 테스트용 게시글 ID를 저장할 변수
     private Long testBoardId;
@@ -43,12 +40,13 @@ public class ReplyRepositoryTests {
 
         // 테스트용 게시글 생성 (필요한 최소한의 게시글만 생성)
         for (int i = 1; i <= 10; i++) {
-            Board board = Board.builder()
-                    .title("제목..." + i)
-                    .content("내용..." + i)
-                    .writer("user" + (i % 5))
-                    .classId(1L)
-                    .build();
+            Board board =
+                    Board.builder()
+                            .title("제목..." + i)
+                            .content("내용..." + i)
+                            .writer("user" + (i % 5))
+                            .classId(1L)
+                            .build();
 
             // 일부 게시글에만 이미지 추가
             if (i % 3 != 0) {
@@ -69,11 +67,12 @@ public class ReplyRepositoryTests {
     @Test
     public void 테스트_댓글_삽입_및_조회() {
         // 실제 DB에 있는 board_id
-        Reply reply = Reply.builder()
-                .boardId(testBoardId)
-                .replyText("댓글.....")
-                .replayer("replyer1")
-                .build();
+        Reply reply =
+                Reply.builder()
+                        .boardId(testBoardId)
+                        .replyText("댓글.....")
+                        .replayer("replyer1")
+                        .build();
 
         ReplyJpaEntity savedReply = replyJpaRepository.save(ReplyJpaEntity.fromDomain(reply));
 
@@ -81,7 +80,7 @@ public class ReplyRepositoryTests {
         log.info("댓글 내용: " + savedReply.getReplyText());
         log.info("등록일시: " + savedReply.getRegDate());
         log.info("수정일시: " + savedReply.getModDate());
-        
+
         // 날짜 필드가 자동으로 채워졌는지 확인
         assertThat(savedReply.getRegDate()).isNotNull();
         assertThat(savedReply.getModDate()).isNotNull();

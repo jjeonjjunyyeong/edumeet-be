@@ -2,12 +2,11 @@ package com.edu.edumeet.homework.domain;
 
 import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.classroom.domain.ClassMember;
-import lombok.Builder;
-import lombok.Getter;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.Builder;
+import lombok.Getter;
 
 @Getter
 @Builder
@@ -19,8 +18,7 @@ public class Assignment {
     private String createdByEmail;
     private String createdByName;
 
-    @Builder.Default
-    private List<Attachment> attachmentFiles = new ArrayList<>();
+    @Builder.Default private List<Attachment> attachmentFiles = new ArrayList<>();
 
     @Builder.Default
     private List<StudentSubmissionStatus> studentSubmissionStatuses = new ArrayList<>();
@@ -89,12 +87,13 @@ public class Assignment {
         for (ClassMember classMember : classMembers) {
             // 생성자는 제외하고 클래스 멤버들만 추가
             // createdByEmail이 null이면 모든 멤버를 포함
-            if (this.createdByEmail == null || !classMember.getMember().getEmail().equals(this.createdByEmail)) {
-                statuses.add(StudentSubmissionStatus.notSubmitted(
-                        this.id,
-                        classMember.getMember().getEmail(),
-                        classMember.getMember().getNickname()
-                ));
+            if (this.createdByEmail == null
+                    || !classMember.getMember().getEmail().equals(this.createdByEmail)) {
+                statuses.add(
+                        StudentSubmissionStatus.notSubmitted(
+                                this.id,
+                                classMember.getMember().getEmail(),
+                                classMember.getMember().getNickname()));
             }
         }
 
@@ -113,13 +112,16 @@ public class Assignment {
                 .build();
     }
 
-
     // 클래스 멤버 제출 시 상태 업데이트 (email 기준)
     public Assignment updateSubmissionStatus(String classMemberEmail) {
-        List<StudentSubmissionStatus> updatedStatuses = this.studentSubmissionStatuses.stream()
-                .map(status -> status.getStudentEmail().equals(classMemberEmail) ?
-                        status.markAsSubmitted() : status)
-                .toList();
+        List<StudentSubmissionStatus> updatedStatuses =
+                this.studentSubmissionStatuses.stream()
+                        .map(
+                                status ->
+                                        status.getStudentEmail().equals(classMemberEmail)
+                                                ? status.markAsSubmitted()
+                                                : status)
+                        .toList();
 
         return Assignment.builder()
                 .id(this.id)
@@ -135,8 +137,6 @@ public class Assignment {
                 .deletedAt(this.deletedAt)
                 .build();
     }
-
-
 
     // 생성자인지 확인 (이메일로 확인)
     public boolean isCreatedBy(String email) {

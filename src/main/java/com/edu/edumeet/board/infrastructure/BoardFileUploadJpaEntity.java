@@ -4,12 +4,7 @@ import com.edu.edumeet.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
-
-/**
- * 게시판과 파일 업로드 간의 연관관계를 관리하는 엔티티
- * Board 도메인에서 FileUpload를 참조할 수 있도록 함
- */
+/** 게시판과 파일 업로드 간의 연관관계를 관리하는 엔티티 Board 도메인에서 FileUpload를 참조할 수 있도록 함 */
 @Entity
 @Table(name = "board_file_upload")
 @Getter

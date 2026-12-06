@@ -4,10 +4,9 @@ import com.edu.edumeet.base.BaseEntity;
 import com.edu.edumeet.classroom.domain.ClassMember;
 import com.edu.edumeet.classroom.domain.ClassRoom;
 import jakarta.persistence.*;
+import java.util.List;
 import lombok.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.util.List;
 
 @Entity
 @Table(name = "member")
@@ -40,7 +39,8 @@ public class Member extends BaseEntity {
     private String providerId;
 
     // 정적 팩토리 메서드
-    public static Member create(String email, String rawPassword, String nickname, PasswordEncoder passwordEncoder) {
+    public static Member create(
+            String email, String rawPassword, String nickname, PasswordEncoder passwordEncoder) {
         return Member.builder()
                 .email(email)
                 .password(passwordEncoder.encode(rawPassword))

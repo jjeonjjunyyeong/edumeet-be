@@ -5,10 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * 파일 업로드 정보를 위한 DTO
- * BoardImageDTO를 대체하는 클래스
- */
+/** 파일 업로드 정보를 위한 DTO BoardImageDTO를 대체하는 클래스 */
 @Data
 @Builder
 @AllArgsConstructor

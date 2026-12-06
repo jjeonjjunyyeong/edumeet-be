@@ -1,12 +1,11 @@
 package com.edu.edumeet.homework.domain;
 
 import com.edu.edumeet.attachment.domain.Attachment;
-import lombok.Builder;
-import lombok.Getter;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.Builder;
+import lombok.Getter;
 
 @Getter
 @Builder(toBuilder = true)
@@ -16,10 +15,8 @@ public class Submission {
     private String classMemberEmail;
     private String classMemberName;
     private String content;
-    @Builder.Default
-    private SubmissionStatus status = SubmissionStatus.NOT_SUBMITTED;
-    @Builder.Default
-    private List<Attachment> submissionFiles = new ArrayList<>();
+    @Builder.Default private SubmissionStatus status = SubmissionStatus.NOT_SUBMITTED;
+    @Builder.Default private List<Attachment> submissionFiles = new ArrayList<>();
     private LocalDateTime regDate;
     private LocalDateTime modDate;
     private LocalDateTime deletedAt;
@@ -35,10 +32,7 @@ public class Submission {
 
     // 제출물 수정
     public Submission update(String content) {
-        return this.toBuilder()
-                .content(content)
-                .modDate(LocalDateTime.now())
-                .build();
+        return this.toBuilder().content(content).modDate(LocalDateTime.now()).build();
     }
 
     // 제출파일 추가
@@ -46,10 +40,7 @@ public class Submission {
         List<Attachment> newFiles = new ArrayList<>(this.submissionFiles);
         newFiles.add(file);
 
-        return this.toBuilder()
-                .submissionFiles(newFiles)
-                .modDate(LocalDateTime.now())
-                .build();
+        return this.toBuilder().submissionFiles(newFiles).modDate(LocalDateTime.now()).build();
     }
 
     // 제출파일 업데이트 (기존 파일들을 새로운 파일 목록으로 대체)

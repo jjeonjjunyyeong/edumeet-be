@@ -3,18 +3,14 @@ package com.edu.edumeet.homework.presentation.dto;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentDTO;
 import com.edu.edumeet.homework.domain.SubmissionStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDateTime;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-/**
- * 제출물 DTO
- * 제출물 정보를 전송하기 위한 데이터 객체
- */
+/** 제출물 DTO 제출물 정보를 전송하기 위한 데이터 객체 */
 @Schema(description = "제출물 정보")
 @Data
 @Builder

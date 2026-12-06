@@ -1,8 +1,7 @@
 package com.edu.edumeet.classroom.dto.request;
 
-import lombok.Getter;
-
 import java.util.List;
+import lombok.Getter;
 
 @Getter
 public class InviteStudentsRequestDto {

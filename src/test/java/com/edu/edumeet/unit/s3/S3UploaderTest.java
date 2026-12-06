@@ -1,6 +1,16 @@
 package com.edu.edumeet.unit.s3;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.edu.edumeet.s3.util.S3Uploader;
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,43 +30,29 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
-import java.io.File;
-import java.io.IOException;
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 @Log4j2
 @DisplayName("S3Uploader 단위테스트")
 class S3UploaderTest {
 
-    @Mock
-    private S3Client s3Client;
+    @Mock private S3Client s3Client;
 
-    @Mock
-    private S3Presigner s3Presigner;
+    @Mock private S3Presigner s3Presigner;
 
     private S3Uploader s3Uploader;
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     private File testFile;
 
     @BeforeEach
     void setUp() throws IOException {
         s3Uploader = new S3Uploader(s3Client, s3Presigner);
-        
+
         // 테스트용 필드 설정
         ReflectionTestUtils.setField(s3Uploader, "bucket", "test-bucket");
         ReflectionTestUtils.setField(s3Uploader, "region", "us-east-1");
-        
+
         // 테스트용 임시 파일 생성
         testFile = tempDir.resolve("uuid123_test-image.jpg").toFile();
         Files.write(testFile.toPath(), "test image content".getBytes());
@@ -68,10 +64,10 @@ class S3UploaderTest {
         // Given
         String uuid = "test-uuid-123";
         String fileName = "image.jpg";
-        
+
         // When
         String url = s3Uploader.getOriginalUrl(uuid, fileName);
-        
+
         // Then
         assertEquals("https://test-bucket.s3.us-east-1.amazonaws.com/test-uuid-123_image.jpg", url);
         assertTrue(url.contains(uuid));
@@ -86,12 +82,13 @@ class S3UploaderTest {
         // Given
         String uuid = "test-uuid-456";
         String fileName = "photo.png";
-        
+
         // When
         String url = s3Uploader.getThumbnailUrl(uuid, fileName);
-        
+
         // Then
-        assertEquals("https://test-bucket.s3.us-east-1.amazonaws.com/s_test-uuid-456_photo.png", url);
+        assertEquals(
+                "https://test-bucket.s3.us-east-1.amazonaws.com/s_test-uuid-456_photo.png", url);
         assertTrue(url.contains("s_" + uuid));
         assertTrue(url.contains(fileName));
         assertTrue(url.startsWith("https://"));
@@ -104,12 +101,13 @@ class S3UploaderTest {
         String domain = "board";
         String uuid = "uuid-789";
         String fileName = "document.pdf";
-        
+
         // When
         String url = s3Uploader.getDomainOriginalUrl(domain, uuid, fileName);
-        
+
         // Then
-        assertEquals("https://test-bucket.s3.us-east-1.amazonaws.com/board/uuid-789_document.pdf", url);
+        assertEquals(
+                "https://test-bucket.s3.us-east-1.amazonaws.com/board/uuid-789_document.pdf", url);
         assertTrue(url.contains(domain));
         assertTrue(url.contains(uuid));
         assertTrue(url.contains(fileName));
@@ -122,12 +120,14 @@ class S3UploaderTest {
         String domain = "classroom";
         String uuid = "uuid-abc";
         String fileName = "thumbnail.jpg";
-        
+
         // When
         String url = s3Uploader.getDomainThumbnailUrl(domain, uuid, fileName);
-        
+
         // Then
-        assertEquals("https://test-bucket.s3.us-east-1.amazonaws.com/classroom/s_uuid-abc_thumbnail.jpg", url);
+        assertEquals(
+                "https://test-bucket.s3.us-east-1.amazonaws.com/classroom/s_uuid-abc_thumbnail.jpg",
+                url);
         assertTrue(url.contains(domain));
         assertTrue(url.contains("s_" + uuid));
         assertTrue(url.contains(fileName));
@@ -149,10 +149,10 @@ class S3UploaderTest {
         assertTrue(resultUrl.contains("s3.us-east-1.amazonaws.com"));
         assertTrue(resultUrl.contains("uuid123_test-image.jpg"));
         assertTrue(resultUrl.contains("test-bucket"));
-        
+
         // S3 클라이언트 호출 검증
         verify(s3Client, times(1)).putObject(any(PutObjectRequest.class), any(Path.class));
-        
+
         // 원본 파일 삭제 확인
         assertFalse(testFile.exists());
     }
@@ -171,11 +171,11 @@ class S3UploaderTest {
         // Then
         assertNotNull(resultUrl);
         assertTrue(resultUrl.contains(directory + "/uuid123_test-image.jpg"));
-        
+
         // PutObjectRequest 검증
         ArgumentCaptor<PutObjectRequest> captor = ArgumentCaptor.forClass(PutObjectRequest.class);
         verify(s3Client).putObject(captor.capture(), any(Path.class));
-        
+
         PutObjectRequest request = captor.getValue();
         assertEquals("test-bucket", request.bucket());
         assertTrue(request.key().startsWith(directory + "/"));
@@ -189,8 +189,10 @@ class S3UploaderTest {
         String uuid = "presign-uuid";
         String fileName = "upload.jpg";
         Duration duration = Duration.ofMinutes(10);
-        
-        URL mockUrl = new URL("https://test-bucket.s3.us-east-1.amazonaws.com/temp/presign-uuid_upload.jpg?presigned=true");
+
+        URL mockUrl =
+                new URL(
+                        "https://test-bucket.s3.us-east-1.amazonaws.com/temp/presign-uuid_upload.jpg?presigned=true");
         PresignedPutObjectRequest mockPresignedRequest = mock(PresignedPutObjectRequest.class);
         when(mockPresignedRequest.url()).thenReturn(mockUrl);
         when(s3Presigner.presignPutObject(any(PutObjectPresignRequest.class)))
@@ -203,7 +205,7 @@ class S3UploaderTest {
         assertNotNull(presignedUrl);
         assertTrue(presignedUrl.contains("temp/presign-uuid_upload.jpg"));
         assertTrue(presignedUrl.contains("presigned=true"));
-        
+
         verify(s3Presigner, times(1)).presignPutObject(any(PutObjectPresignRequest.class));
     }
 
@@ -219,9 +221,10 @@ class S3UploaderTest {
         assertDoesNotThrow(() -> s3Uploader.removeS3File(fileName));
 
         // Then
-        ArgumentCaptor<DeleteObjectRequest> captor = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        ArgumentCaptor<DeleteObjectRequest> captor =
+                ArgumentCaptor.forClass(DeleteObjectRequest.class);
         verify(s3Client).deleteObject(captor.capture());
-        
+
         DeleteObjectRequest request = captor.getValue();
         assertEquals("test-bucket", request.bucket());
         assertEquals(fileName, request.key());
@@ -232,10 +235,10 @@ class S3UploaderTest {
     void 테스트_URL에서UUID추출() {
         // Given
         String url = "https://test-bucket.s3.us-east-1.amazonaws.com/uuid-test-123_filename.jpg";
-        
+
         // When
         String uuid = s3Uploader.extractUuidFromUrl(url);
-        
+
         // Then
         assertEquals("uuid-test-123", uuid);
     }
@@ -245,10 +248,10 @@ class S3UploaderTest {
     void 테스트_URL에서파일명추출() {
         // Given
         String url = "https://test-bucket.s3.us-east-1.amazonaws.com/uuid-456_original-name.pdf";
-        
+
         // When
         String fileName = s3Uploader.extractFileNameFromUrl(url);
-        
+
         // Then
         assertEquals("original-name.pdf", fileName);
     }
@@ -257,11 +260,12 @@ class S3UploaderTest {
     @DisplayName("URL 파싱 테스트 - 전체 파일명 추출")
     void 테스트_URL에서전체파일명추출() {
         // Given
-        String url = "https://test-bucket.s3.us-east-1.amazonaws.com/board/uuid-789_full-filename.docx";
-        
+        String url =
+                "https://test-bucket.s3.us-east-1.amazonaws.com/board/uuid-789_full-filename.docx";
+
         // When
         String fullFileName = s3Uploader.extractFullFileNameFromUrl(url);
-        
+
         // Then
         assertEquals("uuid-789_full-filename.docx", fullFileName);
     }
@@ -272,10 +276,10 @@ class S3UploaderTest {
         // Given
         String uuid = "helper-uuid";
         String fileName = "test.jpg";
-        
+
         // When
         String fullFileName = s3Uploader.createFullFileName(uuid, fileName);
-        
+
         // Then
         assertEquals("helper-uuid_test.jpg", fullFileName);
     }
@@ -286,10 +290,10 @@ class S3UploaderTest {
         // Given
         String uuid = "thumb-uuid";
         String fileName = "image.png";
-        
+
         // When
         String thumbnailFileName = s3Uploader.createThumbnailFileName(uuid, fileName);
-        
+
         // Then
         assertEquals("s_thumb-uuid_image.png", thumbnailFileName);
     }
@@ -300,10 +304,10 @@ class S3UploaderTest {
         // Given
         String uuid = "korean-uuid";
         String fileName = "한글파일명.jpg";
-        
+
         // When
         String url = s3Uploader.getOriginalUrl(uuid, fileName);
-        
+
         // Then
         assertTrue(url.contains("한글파일명.jpg"));
         assertTrue(url.contains(uuid));
@@ -317,9 +321,12 @@ class S3UploaderTest {
                 .thenThrow(new RuntimeException("S3 업로드 실패"));
 
         // When & Then
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            s3Uploader.upload(testFile.getAbsolutePath());
-        });
+        RuntimeException exception =
+                assertThrows(
+                        RuntimeException.class,
+                        () -> {
+                            s3Uploader.upload(testFile.getAbsolutePath());
+                        });
 
         assertTrue(exception.getMessage().contains("S3 업로드 실패"));
     }
@@ -333,9 +340,12 @@ class S3UploaderTest {
                 .thenThrow(new RuntimeException("S3 삭제 권한 없음"));
 
         // When & Then
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            s3Uploader.removeS3File(fileName);
-        });
+        RuntimeException exception =
+                assertThrows(
+                        RuntimeException.class,
+                        () -> {
+                            s3Uploader.removeS3File(fileName);
+                        });
 
         assertTrue(exception.getMessage().contains("S3 삭제 권한 없음"));
     }

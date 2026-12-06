@@ -1,5 +1,8 @@
 package com.edu.edumeet.util;
 
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -11,10 +14,6 @@ import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 
-import java.io.InputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
-
 @Component
 @RequiredArgsConstructor
 @Log4j2
@@ -25,29 +24,32 @@ public class S3Downloader {
     @Value("${spring.cloud.aws.s3.bucket}")
     private String bucket;
 
-    /**
-     * S3 URL에서 파일 다운로드
-     */
+    /** S3 URL에서 파일 다운로드 */
     public S3FileInfo downloadFile(String s3Url) {
         try {
             String key = extractKeyFromUrl(s3Url);
             log.info("S3 파일 다운로드 시작 - Bucket: {}, Key: {}", bucket, key);
 
-            GetObjectRequest getObjectRequest = GetObjectRequest.builder()
-                    .bucket(bucket)
-                    .key(key)
-                    .build();
+            GetObjectRequest getObjectRequest =
+                    GetObjectRequest.builder().bucket(bucket).key(key).build();
 
             // ResponseInputStream을 직접 받아서 처리
-            ResponseInputStream<GetObjectResponse> responseInputStream = s3Client.getObject(getObjectRequest);
+            ResponseInputStream<GetObjectResponse> responseInputStream =
+                    s3Client.getObject(getObjectRequest);
 
             // response() 메서드로 메타데이터 접근
             GetObjectResponse objectResponse = responseInputStream.response();
 
             return S3FileInfo.builder()
                     .inputStream(responseInputStream) // ResponseInputStream을 그대로 사용
-                    .contentType(objectResponse.contentType() != null ? objectResponse.contentType() : "application/octet-stream")
-                    .contentLength(objectResponse.contentLength() != null ? objectResponse.contentLength() : 0L)
+                    .contentType(
+                            objectResponse.contentType() != null
+                                    ? objectResponse.contentType()
+                                    : "application/octet-stream")
+                    .contentLength(
+                            objectResponse.contentLength() != null
+                                    ? objectResponse.contentLength()
+                                    : 0L)
                     .build();
 
         } catch (NoSuchKeyException e) {
@@ -59,23 +61,22 @@ public class S3Downloader {
         }
     }
 
-    /**
-     * S3 파일 메타데이터 조회
-     */
+    /** S3 파일 메타데이터 조회 */
     public S3FileMetadata getFileMetadata(String s3Url) {
         try {
             String key = extractKeyFromUrl(s3Url);
             log.info("S3 파일 메타데이터 조회 - Bucket: {}, Key: {}", bucket, key);
 
-            HeadObjectRequest headObjectRequest = HeadObjectRequest.builder()
-                    .bucket(bucket)
-                    .key(key)
-                    .build();
+            HeadObjectRequest headObjectRequest =
+                    HeadObjectRequest.builder().bucket(bucket).key(key).build();
 
             HeadObjectResponse response = s3Client.headObject(headObjectRequest);
 
             return S3FileMetadata.builder()
-                    .contentType(response.contentType() != null ? response.contentType() : "application/octet-stream")
+                    .contentType(
+                            response.contentType() != null
+                                    ? response.contentType()
+                                    : "application/octet-stream")
                     .contentLength(response.contentLength() != null ? response.contentLength() : 0L)
                     .lastModified(response.lastModified())
                     .build();
@@ -89,18 +90,14 @@ public class S3Downloader {
         }
     }
 
-    /**
-     * S3 파일 존재 여부 확인
-     */
+    /** S3 파일 존재 여부 확인 */
     public boolean isFileExists(String s3Url) {
         try {
             String key = extractKeyFromUrl(s3Url);
             log.debug("S3 파일 존재 여부 확인 - Bucket: {}, Key: {}", bucket, key);
 
-            HeadObjectRequest headObjectRequest = HeadObjectRequest.builder()
-                    .bucket(bucket)
-                    .key(key)
-                    .build();
+            HeadObjectRequest headObjectRequest =
+                    HeadObjectRequest.builder().bucket(bucket).key(key).build();
 
             s3Client.headObject(headObjectRequest);
             return true;
@@ -114,9 +111,7 @@ public class S3Downloader {
         }
     }
 
-    /**
-     * S3 URL에서 키(파일 경로) 추출
-     */
+    /** S3 URL에서 키(파일 경로) 추출 */
     private String extractKeyFromUrl(String s3Url) {
         try {
             if (s3Url == null || s3Url.trim().isEmpty()) {
@@ -161,9 +156,7 @@ public class S3Downloader {
         }
     }
 
-    /**
-     * S3 파일 정보 (다운로드용)
-     */
+    /** S3 파일 정보 (다운로드용) */
     @Getter
     @Builder
     @AllArgsConstructor
@@ -173,9 +166,7 @@ public class S3Downloader {
         private long contentLength;
     }
 
-    /**
-     * S3 파일 메타데이터
-     */
+    /** S3 파일 메타데이터 */
     @Getter
     @Builder
     @AllArgsConstructor

@@ -19,8 +19,13 @@ public class MeetingFileResponseDto {
     private boolean available;
     private String message;
 
-    public static MeetingFileResponseDto of(Long meetingId, String fileName, Long fileSize,
-                                            String contentType, String downloadUrl, boolean available) {
+    public static MeetingFileResponseDto of(
+            Long meetingId,
+            String fileName,
+            Long fileSize,
+            String contentType,
+            String downloadUrl,
+            boolean available) {
         return MeetingFileResponseDto.builder()
                 .meetingId(meetingId)
                 .fileName(fileName)

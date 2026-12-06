@@ -1,5 +1,12 @@
 package com.edu.edumeet.unit.homework.presentation;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.edu.edumeet.attachment.domain.Attachment;
+import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
 import com.edu.edumeet.homework.infrastructure.AssignmentJpaRepository;
 import com.edu.edumeet.homework.infrastructure.SubmissionJpaRepository;
 import com.edu.edumeet.homework.presentation.AssignmentService;
@@ -8,14 +15,14 @@ import com.edu.edumeet.homework.presentation.SubmissionService;
 import com.edu.edumeet.homework.presentation.dto.AssignmentCreateDTO;
 import com.edu.edumeet.homework.presentation.dto.SubmissionCreateDTO;
 import com.edu.edumeet.homework.presentation.dto.SubmissionDTO;
-import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
-import com.edu.edumeet.attachment.domain.Attachment;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
+import java.util.List;
 import lombok.extern.log4j.Log4j2;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -26,18 +33,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.util.Arrays;
-import java.util.List;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
-
-/**
- * SubmissionController의 모든 엔드포인트를 테스트하는 통합 테스트
- * 실제 HTTP 요청/응답을 통해 전체 플로우를 검증
- */
+/** SubmissionController의 모든 엔드포인트를 테스트하는 통합 테스트 실제 HTTP 요청/응답을 통해 전체 플로우를 검증 */
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
@@ -47,29 +43,21 @@ public class SubmissionControllerAllEndpointsTest {
 
     private MockMvc mockMvc;
 
-    @Autowired
-    private SubmissionController submissionController;
+    @Autowired private SubmissionController submissionController;
 
-    @Autowired
-    private SubmissionService submissionService;
+    @Autowired private SubmissionService submissionService;
 
-    @Autowired
-    private AssignmentService assignmentService;
+    @Autowired private AssignmentService assignmentService;
 
-    @Autowired
-    private SubmissionJpaRepository submissionJpaRepository;
+    @Autowired private SubmissionJpaRepository submissionJpaRepository;
 
-    @Autowired
-    private AssignmentJpaRepository assignmentJpaRepository;
+    @Autowired private AssignmentJpaRepository assignmentJpaRepository;
 
-    @Autowired
-    private AttachmentAdapter attachmentAdapter;
+    @Autowired private AttachmentAdapter attachmentAdapter;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    @Autowired private ObjectMapper objectMapper;
 
-    @Autowired
-    private WebApplicationContext webApplicationContext;
+    @Autowired private WebApplicationContext webApplicationContext;
 
     // 테스트 데이터 상수
     private static final Long TEST_CLASS_ID = 1L;
@@ -80,9 +68,7 @@ public class SubmissionControllerAllEndpointsTest {
     private Long testAssignmentId;
     private Long testSubmissionId;
 
-    /**
-     * 테스트용 첨부파일 목록을 생성하는 헬퍼 메서드
-     */
+    /** 테스트용 첨부파일 목록을 생성하는 헬퍼 메서드 */
     private List<Attachment> createTestAttachments() {
         return Arrays.asList(
                 Attachment.builder()
@@ -104,13 +90,10 @@ public class SubmissionControllerAllEndpointsTest {
                         .contentType("image/jpeg")
                         .domain("homework")
                         .referenceId(null)
-                        .build()
-        );
+                        .build());
     }
 
-    /**
-     * 테스트용 과제 생성 헬퍼 메서드
-     */
+    /** 테스트용 과제 생성 헬퍼 메서드 */
     private AssignmentCreateDTO createTestAssignmentDTO(String title, String description) {
         return AssignmentCreateDTO.builder()
                 .title(title)
@@ -121,10 +104,9 @@ public class SubmissionControllerAllEndpointsTest {
                 .build();
     }
 
-    /**
-     * 테스트용 제출물 생성 헬퍼 메서드
-     */
-    private SubmissionCreateDTO createTestSubmissionDTO(String classMemberEmail, String classMemberName, String content) {
+    /** 테스트용 제출물 생성 헬퍼 메서드 */
+    private SubmissionCreateDTO createTestSubmissionDTO(
+            String classMemberEmail, String classMemberName, String content) {
         return SubmissionCreateDTO.builder()
                 .assignmentId(testAssignmentId)
                 .classMemberEmail(classMemberEmail)
@@ -150,8 +132,12 @@ public class SubmissionControllerAllEndpointsTest {
         // 테스트용 제출물 생성 (수정/삭제 테스트용)
         createTestSubmission();
 
-        log.info("테스트 준비 완료: classId={}, assignmentId={}, classMemberId={}, submissionId={}",
-                TEST_CLASS_ID, testAssignmentId, TEST_CLASS_MEMBER_EMAIL, testSubmissionId);
+        log.info(
+                "테스트 준비 완료: classId={}, assignmentId={}, classMemberId={}, submissionId={}",
+                TEST_CLASS_ID,
+                testAssignmentId,
+                TEST_CLASS_MEMBER_EMAIL,
+                testSubmissionId);
         log.info("=== 테스트 환경 설정 완료 ===");
     }
 
@@ -162,9 +148,7 @@ public class SubmissionControllerAllEndpointsTest {
         log.info("=== 테스트 정리 완료 ===");
     }
 
-    /**
-     * 테스트 데이터 정리
-     */
+    /** 테스트 데이터 정리 */
     private void cleanupTestData() {
         try {
             submissionJpaRepository.deleteAll();
@@ -175,33 +159,25 @@ public class SubmissionControllerAllEndpointsTest {
         }
     }
 
-    /**
-     * 테스트용 과제 생성
-     */
+    /** 테스트용 과제 생성 */
     private void createTestAssignment() {
-        AssignmentCreateDTO assignmentCreateDTO = createTestAssignmentDTO(
-                "통합테스트 과제",
-                "제출물 테스트를 위한 과제입니다"
-        );
+        AssignmentCreateDTO assignmentCreateDTO =
+                createTestAssignmentDTO("통합테스트 과제", "제출물 테스트를 위한 과제입니다");
         testAssignmentId = assignmentService.createAssignment(assignmentCreateDTO, TEST_CLASS_ID);
         log.info("테스트용 과제 생성 완료: assignmentId={}", testAssignmentId);
     }
 
-    /**
-     * 테스트용 제출물 생성
-     */
+    /** 테스트용 제출물 생성 */
     private void createTestSubmission() {
-        SubmissionCreateDTO submissionCreateDTO = createTestSubmissionDTO(
-                TEST_CLASS_MEMBER_EMAIL,
-                "테스트학생",
-                "통합테스트 제출물 내용"
-        );
+        SubmissionCreateDTO submissionCreateDTO =
+                createTestSubmissionDTO(TEST_CLASS_MEMBER_EMAIL, "테스트학생", "통합테스트 제출물 내용");
         testSubmissionId = submissionService.submitAssignment(submissionCreateDTO);
         log.info("테스트용 제출물 생성 완료: submissionId={}", testSubmissionId);
     }
 
     @Test
-    @DisplayName("POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 과제 제출 성공 테스트")
+    @DisplayName(
+            "POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 과제 제출 성공 테스트")
     void submitAssignmentSuccessTest() throws Exception {
         log.info("=== 과제 제출 성공 테스트 시작 ===");
 
@@ -210,20 +186,24 @@ public class SubmissionControllerAllEndpointsTest {
         String newStudentName = "새학생";
         String content = "새로운 제출물 내용입니다.";
 
-        SubmissionCreateDTO newSubmissionDTO = createTestSubmissionDTO(newStudentEmail, newStudentName, content);
+        SubmissionCreateDTO newSubmissionDTO =
+                createTestSubmissionDTO(newStudentEmail, newStudentName, content);
         String requestJson = objectMapper.writeValueAsString(newSubmissionDTO);
 
         log.info("요청 데이터: {}", requestJson);
 
         // When & Then
-        MvcResult result = mockMvc.perform(
-                        post("/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                TEST_CLASS_ID, testAssignmentId)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(requestJson))
-                .andExpect(status().isCreated())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andReturn();
+        MvcResult result =
+                mockMvc.perform(
+                                post(
+                                                "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
+                                                TEST_CLASS_ID,
+                                                testAssignmentId)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(requestJson))
+                        .andExpect(status().isCreated())
+                        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                        .andReturn();
 
         String responseContent = result.getResponse().getContentAsString();
         log.info("응답 데이터: {}", responseContent);
@@ -246,25 +226,29 @@ public class SubmissionControllerAllEndpointsTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 잘못된 요청 데이터 테스트")
+    @DisplayName(
+            "POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 잘못된 요청 데이터 테스트")
     void submitAssignmentWithInvalidDataTest() throws Exception {
         log.info("=== 잘못된 요청 데이터 테스트 시작 ===");
 
         // Given - 필수 필드가 누락된 요청
-        SubmissionCreateDTO invalidSubmissionDTO = SubmissionCreateDTO.builder()
-                .classMemberEmail("")  // 빈 이메일
-                .classMemberName("테스트학생")
-                .content("")  // 빈 내용
-                .attachmentFiles(null)
-                .build();
+        SubmissionCreateDTO invalidSubmissionDTO =
+                SubmissionCreateDTO.builder()
+                        .classMemberEmail("") // 빈 이메일
+                        .classMemberName("테스트학생")
+                        .content("") // 빈 내용
+                        .attachmentFiles(null)
+                        .build();
 
         String requestJson = objectMapper.writeValueAsString(invalidSubmissionDTO);
         log.info("잘못된 요청 데이터: {}", requestJson);
 
         // When & Then
         mockMvc.perform(
-                        post("/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                TEST_CLASS_ID, testAssignmentId)
+                        post(
+                                        "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
+                                        TEST_CLASS_ID,
+                                        testAssignmentId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(requestJson))
                 .andExpect(status().isBadRequest());
@@ -273,7 +257,8 @@ public class SubmissionControllerAllEndpointsTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 존재하지 않는 과제 ID 테스트")
+    @DisplayName(
+            "POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 존재하지 않는 과제 ID 테스트")
     void submitAssignmentWithNonExistentAssignmentTest() throws Exception {
         log.info("=== 존재하지 않는 과제 ID 테스트 시작 ===");
 
@@ -284,8 +269,10 @@ public class SubmissionControllerAllEndpointsTest {
 
         // When & Then
         mockMvc.perform(
-                        post("/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                TEST_CLASS_ID, nonExistentAssignmentId)
+                        post(
+                                        "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
+                                        TEST_CLASS_ID,
+                                        nonExistentAssignmentId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(requestJson))
                 .andExpect(status().isCreated());
@@ -299,29 +286,32 @@ public class SubmissionControllerAllEndpointsTest {
         log.info("=== 전체 제출물 워크플로우 테스트 시작 ===");
 
         // 1. 새로운 과제 생성
-        AssignmentCreateDTO newAssignmentDTO = createTestAssignmentDTO(
-                "워크플로우 테스트 과제",
-                "워크플로우 테스트를 위한 과제입니다"
-        );
-        Long workflowAssignmentId = assignmentService.createAssignment(newAssignmentDTO, TEST_CLASS_ID);
+        AssignmentCreateDTO newAssignmentDTO =
+                createTestAssignmentDTO("워크플로우 테스트 과제", "워크플로우 테스트를 위한 과제입니다");
+        Long workflowAssignmentId =
+                assignmentService.createAssignment(newAssignmentDTO, TEST_CLASS_ID);
         log.info("1. 워크플로우용 과제 생성 완료 - ID: {}", workflowAssignmentId);
 
         // 2. 제출물 제출
-        SubmissionCreateDTO newSubmission = SubmissionCreateDTO.builder()
-                .classMemberEmail("999L")
-                .classMemberName("워크플로우학생")
-                .content("워크플로우 테스트 제출물 내용")
-                .attachmentFiles(createTestAttachments())
-                .build();
+        SubmissionCreateDTO newSubmission =
+                SubmissionCreateDTO.builder()
+                        .classMemberEmail("999L")
+                        .classMemberName("워크플로우학생")
+                        .content("워크플로우 테스트 제출물 내용")
+                        .attachmentFiles(createTestAttachments())
+                        .build();
 
         String submitJson = objectMapper.writeValueAsString(newSubmission);
-        MvcResult submitResult = mockMvc.perform(
-                        post("/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                TEST_CLASS_ID, workflowAssignmentId)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(submitJson))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult submitResult =
+                mockMvc.perform(
+                                post(
+                                                "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
+                                                TEST_CLASS_ID,
+                                                workflowAssignmentId)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(submitJson))
+                        .andExpect(status().isCreated())
+                        .andReturn();
 
         Long workflowSubmissionId = Long.valueOf(submitResult.getResponse().getContentAsString());
         log.info("2. 제출물 제출 완료 - ID: {}", workflowSubmissionId);
@@ -352,21 +342,22 @@ public class SubmissionControllerAllEndpointsTest {
         String[] studentNames = {"학생1", "학생2", "학생3"};
 
         for (int i = 0; i < studentEmails.length; i++) {
-            SubmissionCreateDTO submission = createTestSubmissionDTO(
-                    studentEmails[i],
-                    studentNames[i],
-                    "학생 " + (i + 1) + "의 제출물 내용"
-            );
+            SubmissionCreateDTO submission =
+                    createTestSubmissionDTO(
+                            studentEmails[i], studentNames[i], "학생 " + (i + 1) + "의 제출물 내용");
 
             String requestJson = objectMapper.writeValueAsString(submission);
 
-            MvcResult result = mockMvc.perform(
-                            post("/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                    TEST_CLASS_ID, testAssignmentId)
-                                    .contentType(MediaType.APPLICATION_JSON)
-                                    .content(requestJson))
-                    .andExpect(status().isCreated())
-                    .andReturn();
+            MvcResult result =
+                    mockMvc.perform(
+                                    post(
+                                                    "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
+                                                    TEST_CLASS_ID,
+                                                    testAssignmentId)
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content(requestJson))
+                            .andExpect(status().isCreated())
+                            .andReturn();
 
             Long submissionId = Long.valueOf(result.getResponse().getContentAsString());
             log.info("학생 {} 제출완료 - ID: {}", studentNames[i], submissionId);

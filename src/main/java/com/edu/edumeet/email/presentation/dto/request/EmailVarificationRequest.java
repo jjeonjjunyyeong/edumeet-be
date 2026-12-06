@@ -11,5 +11,4 @@ public class EmailVarificationRequest {
 
     private String email;
     private String code;
-
 }
