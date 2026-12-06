@@ -4,6 +4,7 @@ plugins {
     java
     id("org.springframework.boot") version "3.5.3"
     id("io.spring.dependency-management") version "1.1.7"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = "com.edu"
@@ -12,6 +13,14 @@ version = "0.0.1-SNAPSHOT"
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+spotless {
+    java {
+        target("src/**/*.java")
+        // JDK 17에서 실행되는 마지막 버전
+        googleJavaFormat("1.28.0").aosp()
     }
 }
 
