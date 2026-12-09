@@ -116,7 +116,6 @@ sourceSets {
     }
     named("test") {
         java.srcDirs("src/test/java")
-        resources.srcDirs("src/test/resources")
     }
 }
 
