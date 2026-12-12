@@ -50,6 +50,8 @@ dependencies {
 
     // Database
     runtimeOnly("com.mysql:mysql-connector-j")           // 운영환경용 MySQL
+    implementation("org.flywaydb:flyway-core")
+    implementation("org.flywaydb:flyway-mysql")
     runtimeOnly("com.h2database:h2")
     testRuntimeOnly("com.h2database:h2")                 // 테스트환경용 H2 인메모리
     testRuntimeOnly("com.mysql:mysql-connector-j")
