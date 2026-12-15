@@ -1,4 +1,5 @@
 val queryDslVersion = "5.1.0"
+extra["testcontainers.version"] = "1.21.4"
 
 plugins {
     java
@@ -53,7 +54,6 @@ dependencies {
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-mysql")
     runtimeOnly("com.h2database:h2")
-    testRuntimeOnly("com.h2database:h2")                 // 테스트환경용 H2 인메모리
     testRuntimeOnly("com.mysql:mysql-connector-j")
 
     // QueryDSL
@@ -75,6 +75,7 @@ dependencies {
 
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.testcontainers:mysql")
     testImplementation("org.springframework.restdocs:spring-restdocs-mockmvc")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
