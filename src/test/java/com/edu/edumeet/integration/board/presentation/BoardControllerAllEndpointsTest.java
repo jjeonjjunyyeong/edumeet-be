@@ -1,6 +1,7 @@
 package com.edu.edumeet.integration.board.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -11,6 +12,9 @@ import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
 import com.edu.edumeet.board.presentation.BoardController;
 import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.BoardDTO;
+import com.edu.edumeet.config.jwt.JwtService;
+import com.edu.edumeet.member.repository.MemberRepository;
+import com.edu.edumeet.support.TestTokens;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -51,6 +56,10 @@ public class BoardControllerAllEndpointsTest {
 
     @Autowired private WebApplicationContext webApplicationContext;
 
+    @Autowired private MemberRepository memberRepository;
+
+    @Autowired private JwtService jwtService;
+
     private Long testClassId;
     private Long testCategoryId;
     private Long testBoardId;
@@ -61,7 +70,12 @@ public class BoardControllerAllEndpointsTest {
         log.info("=== 테스트 환경 설정 시작 ===");
 
         // MockMvc 설정
-        this.mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String token = TestTokens.bearer(memberRepository, jwtService, "mockmvc@edumeet.test");
+        this.mockMvc =
+                MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                        .apply(springSecurity())
+                        .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, token))
+                        .build();
 
         // 기존 데이터 정리
         boardJpaRepository.deleteAll();
