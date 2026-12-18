@@ -193,14 +193,8 @@ public class ReplyApplicationExecutionTests {
         replyRepository.remove(testReplyId);
 
         // then
-        // 삭제 후 조회 시 예외가 발생하거나 null이 반환되어야 함
-        try {
-            ReplyDTO deletedReply = replyRepository.read(testReplyId);
-            assertThat(deletedReply).isNull();
-        } catch (Exception e) {
-            // 예외가 발생해도 테스트 성공
-            log.info("삭제된 댓글 조회 시 예외 발생: {}", e.getMessage());
-        }
+        ReplyDTO deletedReply = replyRepository.read(testReplyId);
+        assertThat(deletedReply).isNull();
 
         log.info("댓글 삭제 성공: ID={}", testReplyId);
     }

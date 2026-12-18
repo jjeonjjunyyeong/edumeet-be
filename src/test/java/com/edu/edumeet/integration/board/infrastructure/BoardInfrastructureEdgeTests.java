@@ -14,10 +14,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,7 +87,8 @@ public class BoardInfrastructureEdgeTests {
 
         // when & then
         assertThatThrownBy(() -> boardJpaRepository.save(invalidEntity))
-                .isInstanceOf(Exception.class);
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("Column 'title' cannot be null");
 
         log.info("필수 필드 누락 예외 발생 확인");
     }
@@ -108,7 +111,9 @@ public class BoardInfrastructureEdgeTests {
                         .build();
 
         // when & then - 데이터베이스 컬럼 길이 제한에 따라 예외 발생 가능성 있음
-        assertThatThrownBy(() -> boardJpaRepository.save(entity)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> boardJpaRepository.save(entity))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("Data too long for column 'title'");
 
         log.info(
                 "매우 긴 필드값 처리 예외 발생 확인: 제목 길이={}, 내용 길이={}",
@@ -239,7 +244,8 @@ public class BoardInfrastructureEdgeTests {
                             Pageable pageable = PageRequest.of(0, 10, Sort.by(nonExistentField));
                             boardJpaRepository.findAll(pageable);
                         })
-                .isInstanceOf(Exception.class);
+                .isInstanceOf(PropertyReferenceException.class)
+                .hasMessageContaining(nonExistentField);
 
         log.info("존재하지 않는 필드로 정렬 예외 발생 확인: 필드={}", nonExistentField);
     }

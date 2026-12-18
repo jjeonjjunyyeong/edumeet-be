@@ -88,7 +88,9 @@ public class BoardApplicationEdgeTests {
                         .build();
 
         // when & then
-        assertThatThrownBy(() -> boardService.register(boardDTO)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> boardService.register(boardDTO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("제목은 필수입니다");
 
         log.info("제목 없는 게시글 등록 실패 확인");
     }
@@ -125,7 +127,9 @@ public class BoardApplicationEdgeTests {
         Long nonExistentId = 99999L;
 
         // when & then
-        assertThatThrownBy(() -> boardService.readOne(nonExistentId)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> boardService.readOne(nonExistentId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("게시글을 찾을 수 없습니다: " + nonExistentId);
 
         log.info("존재하지 않는 게시글 조회 실패 확인: ID={}", nonExistentId);
     }
@@ -147,7 +151,9 @@ public class BoardApplicationEdgeTests {
                         .build();
 
         // when & then
-        assertThatThrownBy(() -> boardService.register(boardDTO)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> boardService.register(boardDTO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("존재하지 않는 카테고리입니다: " + nonExistentCategoryId);
 
         log.info("존재하지 않는 카테고리로 게시글 등록 실패 확인: 카테고리 ID={}", nonExistentCategoryId);
     }
@@ -179,7 +185,9 @@ public class BoardApplicationEdgeTests {
         final BoardDTO finalBoardDTO = boardDTO;
 
         // when & then
-        assertThatThrownBy(() -> boardService.modify(finalBoardDTO)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> boardService.modify(finalBoardDTO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("게시글을 찾을 수 없습니다: " + finalBoardDTO.getId());
 
         log.info("삭제된 게시글 수정 실패 확인: ID={}", testBoardId);
     }

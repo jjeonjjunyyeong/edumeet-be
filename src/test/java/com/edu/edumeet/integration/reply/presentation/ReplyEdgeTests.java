@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -111,14 +112,8 @@ public class ReplyEdgeTests {
         Long nonExistentId = 99999L;
 
         // when & then - 테스트 실행 및 결과 검증
-        // 존재하지 않는 댓글 조회 시 예외가 발생하거나 null이 반환되어야 함
-        try {
-            ReplyDTO nonExistentReply = replyService.read(nonExistentId);
-            assertThat(nonExistentReply).isNull();
-        } catch (Exception e) {
-            // 예외가 발생해도 테스트 성공
-            log.info("존재하지 않는 댓글 조회 시 예외 발생: {}", e.getMessage());
-        }
+        ReplyDTO nonExistentReply = replyService.read(nonExistentId);
+        assertThat(nonExistentReply).isNull();
 
         log.info("존재하지 않는 댓글 조회 실패 확인: ID={}", nonExistentId);
     }
@@ -137,7 +132,9 @@ public class ReplyEdgeTests {
                         .build();
 
         // when & then - 예외가 발생해야 테스트 성공
-        assertThatThrownBy(() -> replyService.register(replyDTO)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> replyService.register(replyDTO))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("foreign key constraint fails");
 
         log.info("존재하지 않는 게시글에 댓글 등록 제한 확인: 게시글 ID={}", nonExistentBoardId);
     }
@@ -158,7 +155,9 @@ public class ReplyEdgeTests {
 
         // when & then - 테스트 실행 및 결과 검증
         // 존재하지 않는 부모 댓글에 대댓글 등록 시 예외가 발생해야 함
-        assertThatThrownBy(() -> replyService.register(childReply)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> replyService.register(childReply))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("부모 댓글이 존재하지 않습니다: " + nonExistentParentId);
 
         log.info("존재하지 않는 부모 댓글에 대댓글 등록 실패 확인: 부모 댓글 ID={}", nonExistentParentId);
     }
@@ -202,7 +201,8 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 다른 게시글의 댓글에 대댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(crossBoardChildReply))
-                .isInstanceOf(Exception.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("다른 게시글에 달려있는 댓글에 대댓글은 못답니다.");
 
         log.info(
                 "다른 게시글의 댓글에 대댓글 등록 실패 확인: 게시글 ID={}, 다른 게시글 ID={}, 다른 게시글 댓글 ID={}",
@@ -230,7 +230,8 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 삭제된 댓글에 대댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(childToDeletedParent))
-                .isInstanceOf(Exception.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("부모 댓글이 존재하지 않습니다: " + testReplyId);
 
         log.info("삭제된 댓글에 대댓글 등록 실패 확인: 삭제된 댓글 ID={}", testReplyId);
     }
@@ -270,7 +271,7 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 3계층 댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(grandchildReply))
-                .isInstanceOf(Exception.class)
+                .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("대댓글에는 댓글을 달 수 없습니다");
 
         log.info("3계층 댓글 등록 제한 확인: 최상위 댓글 ID={}, 대댓글 ID={}", rootReplyId, childReplyId);
@@ -318,26 +319,11 @@ public class ReplyEdgeTests {
                         .build();
 
         // when - 테스트 실행
-        try {
-            replyService.modify(modifiedReply);
+        replyService.modify(modifiedReply);
 
-            // then - 결과 검증
-            // 부모 댓글 ID 변경이 허용되는 경우
-            ReplyDTO updatedReply = replyService.read(childReplyId);
-            log.info(
-                    "부모 댓글 ID 변경 결과: 원래 부모={}, 변경 후 부모={}",
-                    rootReply1Id,
-                    updatedReply.getParentReplyId());
-
-            // 부모 댓글 ID가 변경되었는지 확인
-            if (rootReply2Id.equals(updatedReply.getParentReplyId())) {
-                log.info("부모 댓글 ID 변경이 허용됨");
-            } else {
-                log.info("부모 댓글 ID 변경이 무시됨");
-            }
-        } catch (Exception e) {
-            // 부모 댓글 ID 변경이 허용되지 않는 경우
-            log.info("부모 댓글 ID 변경 시 예외 발생: {}", e.getMessage());
-        }
+        // then - 수정은 내용만 바꾸고 부모 댓글은 그대로 둔다
+        ReplyDTO updatedReply = replyService.read(childReplyId);
+        assertThat(updatedReply.getReplyText()).isEqualTo("부모가 변경된 대댓글");
+        assertThat(updatedReply.getParentReplyId()).isEqualTo(rootReply1Id);
     }
 }

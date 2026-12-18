@@ -25,6 +25,7 @@ import java.util.List;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -271,6 +272,7 @@ public class SubmissionControllerAllEndpointsTest {
     }
 
     @Test
+    @Disabled("#30 제출이 과제의 존재를 검사하지 않아 201이 나가고 제출 행이 생긴다")
     @DisplayName(
             "POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 존재하지 않는 과제 ID 테스트")
     void submitAssignmentWithNonExistentAssignmentTest() throws Exception {
@@ -289,7 +291,12 @@ public class SubmissionControllerAllEndpointsTest {
                                         nonExistentAssignmentId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(requestJson))
-                .andExpect(status().isCreated());
+                .andExpect(status().isNotFound());
+
+        assertThat(
+                        submissionJpaRepository.findByAssignmentIdAndDeletedAtIsNull(
+                                nonExistentAssignmentId))
+                .isEmpty();
 
         log.info("=== 존재하지 않는 과제 ID 테스트 완료 ===");
     }
