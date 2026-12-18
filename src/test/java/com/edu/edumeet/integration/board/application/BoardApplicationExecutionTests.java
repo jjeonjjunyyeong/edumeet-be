@@ -131,7 +131,9 @@ public class BoardApplicationExecutionTests {
         // then
         // 삭제된 게시글은 조회되지 않거나 다른 방식으로 확인해야 함
         // 여기서는 예외가 발생하는지 확인
-        assertThatThrownBy(() -> boardService.readOne(testBoardId)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> boardService.readOne(testBoardId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("게시글을 찾을 수 없습니다: " + testBoardId);
 
         log.info("게시글 삭제 성공: ID={}", testBoardId);
     }
