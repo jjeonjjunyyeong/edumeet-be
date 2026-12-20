@@ -51,3 +51,4 @@
 ## 리팩토링
 
 - 0단계 기준선: 설정 파일 커밋, Flyway 스키마 고정, 코드 포맷 통일, CI ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/baseline...stage-0))
+- 1단계 테스트 안전망: MySQL 컨테이너 위 통합 테스트, 실제 JWT 요청, 결함 재현 테스트를 이슈 번호와 함께 꺼 둠 ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/stage-0...stage-1))
