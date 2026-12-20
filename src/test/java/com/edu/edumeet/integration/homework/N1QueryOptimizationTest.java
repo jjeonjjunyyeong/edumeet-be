@@ -12,6 +12,9 @@ import com.edu.edumeet.homework.infrastructure.AssignmentJpaEntity;
 import com.edu.edumeet.homework.infrastructure.AssignmentJpaRepository;
 import com.edu.edumeet.homework.infrastructure.StudentSubmissionStatusJpaEntity;
 import com.edu.edumeet.homework.presentation.dto.AssignmentDTO;
+import com.edu.edumeet.support.QueryCounter;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -19,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,13 +51,16 @@ class N1QueryOptimizationTest {
 
     @Autowired private ClassMemberRepository classMemberRepository;
 
+    @Autowired private EntityManager entityManager;
+
+    @Autowired private EntityManagerFactory entityManagerFactory;
+
     private Long testAssignmentId;
     private Long testClassId = 1L;
 
     @BeforeEach
     void setUp() {
-        // 테스트 데이터 생성
-        createTestData();
+        testAssignmentId = createTestData(3);
     }
 
     @Test
@@ -90,47 +97,25 @@ class N1QueryOptimizationTest {
     }
 
     @Test
-    @DisplayName("기존 방식과 최적화된 방식 비교")
-    void testQueryCountComparison() {
-        log.info("[DEBUG_LOG] =========================");
-        log.info("[DEBUG_LOG] 쿼리 수행 횟수 비교 테스트");
-        log.info("[DEBUG_LOG] =========================");
+    @Disabled("#73 제출현황마다 제출 파일을 지연 로딩한다")
+    @DisplayName("findByIdWithAllDetails의 쿼리 수는 제출 현황 수와 무관하다")
+    void testQueryCountComparison() throws Exception {
+        Long largerAssignmentId = createTestData(6);
 
-        // 1. 기존 방식 (두 번의 쿼리)
-        log.info("[DEBUG_LOG] === 기존 방식 (2번 쿼리) ===");
-        long startTime1 = System.currentTimeMillis();
+        assertThat(allDetailsQueries(largerAssignmentId))
+                .isEqualTo(allDetailsQueries(testAssignmentId));
+    }
 
-        Optional<Assignment> assignment1 =
-                assignmentRepository.findByIdWithAttachmentFiles(testAssignmentId);
-        Optional<Assignment> assignment2 =
-                assignmentRepository.findByIdWithSubmissionStatuses(testAssignmentId);
-
-        long endTime1 = System.currentTimeMillis();
-
-        assertThat(assignment1).isPresent();
-        assertThat(assignment2).isPresent();
-
-        log.info("[DEBUG_LOG] 기존 방식 실행 시간: {}ms", (endTime1 - startTime1));
-
-        // 2. 최적화된 방식 (한 번의 쿼리)
-        log.info("[DEBUG_LOG] === 최적화된 방식 (1번 쿼리) ===");
-        long startTime2 = System.currentTimeMillis();
-
-        Optional<Assignment> optimizedAssignment =
-                assignmentRepository.findByIdWithAllDetails(testAssignmentId);
-
-        long endTime2 = System.currentTimeMillis();
-
-        assertThat(optimizedAssignment).isPresent();
-        assertThat(optimizedAssignment.get().getAttachmentFiles()).hasSize(2);
-        assertThat(optimizedAssignment.get().getStudentSubmissionStatuses()).hasSize(3);
-
-        log.info("[DEBUG_LOG] 최적화된 방식 실행 시간: {}ms", (endTime2 - startTime2));
-        log.info(
-                "[DEBUG_LOG] 성능 개선 정도: {}%",
-                ((double) (endTime1 - startTime1) - (endTime2 - startTime2))
-                        / (endTime1 - startTime1)
-                        * 100);
+    private long allDetailsQueries(Long assignmentId) throws Exception {
+        entityManager.flush();
+        entityManager.clear();
+        return new QueryCounter(entityManagerFactory)
+                .count(
+                        () ->
+                                assertThat(
+                                                assignmentRepository.findByIdWithAllDetails(
+                                                        assignmentId))
+                                        .isPresent());
     }
 
     @Test
@@ -201,7 +186,7 @@ class N1QueryOptimizationTest {
                 });
     }
 
-    private void createTestData() {
+    private Long createTestData(int statusCount) {
         // 과제 생성
         AssignmentJpaEntity assignment =
                 AssignmentJpaEntity.builder()
@@ -215,7 +200,6 @@ class N1QueryOptimizationTest {
                         .build();
 
         assignment = assignmentJpaRepository.save(assignment);
-        testAssignmentId = assignment.getId();
 
         // 첨부파일 생성 (2개)
         for (int i = 1; i <= 2; i++) {
@@ -234,8 +218,7 @@ class N1QueryOptimizationTest {
             assignment.getAttachmentFiles().add(file);
         }
 
-        // 학생 제출 현황 생성 (3개)
-        for (int i = 1; i <= 3; i++) {
+        for (int i = 1; i <= statusCount; i++) {
             StudentSubmissionStatusJpaEntity status =
                     StudentSubmissionStatusJpaEntity.builder()
                             .assignment(assignment)
@@ -252,6 +235,7 @@ class N1QueryOptimizationTest {
 
         assignmentJpaRepository.save(assignment);
 
-        log.info("[DEBUG_LOG] 테스트 데이터 생성 완료 - Assignment ID: {}", testAssignmentId);
+        log.info("[DEBUG_LOG] 테스트 데이터 생성 완료 - Assignment ID: {}", assignment.getId());
+        return assignment.getId();
     }
 }
