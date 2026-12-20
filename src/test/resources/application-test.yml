@@ -6,6 +6,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        generate_statistics: true
   mail:
     host: localhost
     port: 25
@@ -47,3 +50,7 @@ openvidu:
     api:
       key: test-key
       secret: test-secret-test-secret-test-secret
+
+logging:
+  level:
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: warn
