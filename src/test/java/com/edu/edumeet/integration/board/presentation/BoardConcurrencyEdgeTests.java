@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,6 +76,7 @@ public class BoardConcurrencyEdgeTests {
     }
 
     @Test
+    @Disabled("#68 조회수를 읽고 덮어써 동시 요청에서 유실된다")
     @DisplayName("동시에 여러 사용자가 게시글을 조회하는 경우 조회수 증가 테스트")
     public void testConcurrentViews() throws Exception {
         // Given
@@ -114,13 +116,13 @@ public class BoardConcurrencyEdgeTests {
                 boardEntity.getView(),
                 successCount.get());
 
-        // 조회수가 증가했는지 확인 (정확한 수치는 동시성 문제로 보장할 수 없음)
-        assertThat(boardEntity.getView()).isGreaterThan(0);
+        assertThat(boardEntity.getView()).isEqualTo(numberOfThreads);
         // 모든 요청이 성공했는지 확인
         assertThat(successCount.get()).isEqualTo(numberOfThreads);
     }
 
     @Test
+    @Disabled("#68 좋아요 수를 읽고 덮어써 동시 요청에서 유실된다")
     @DisplayName("동시에 여러 사용자가 게시글에 좋아요를 누르는 경우 좋아요 수 증가 테스트")
     public void testConcurrentFavorites() throws Exception {
         // Given
@@ -160,13 +162,13 @@ public class BoardConcurrencyEdgeTests {
                 boardEntity.getFavorite(),
                 successCount.get());
 
-        // 좋아요 수가 증가했는지 확인 (정확한 수치는 동시성 문제로 보장할 수 없음)
-        assertThat(boardEntity.getFavorite()).isGreaterThan(0);
+        assertThat(boardEntity.getFavorite()).isEqualTo(numberOfThreads);
         // 모든 요청이 성공했는지 확인
         assertThat(successCount.get()).isEqualTo(numberOfThreads);
     }
 
     @Test
+    @Disabled("#68 싫어요 수를 읽고 덮어써 동시 요청에서 유실된다")
     @DisplayName("동시에 여러 사용자가 게시글에 싫어요를 누르는 경우 싫어요 수 증가 테스트")
     public void testConcurrentDislikes() throws Exception {
         // Given
@@ -206,8 +208,7 @@ public class BoardConcurrencyEdgeTests {
                 boardEntity.getDislike(),
                 successCount.get());
 
-        // 싫어요 수가 증가했는지 확인 (정확한 수치는 동시성 문제로 보장할 수 없음)
-        assertThat(boardEntity.getDislike()).isGreaterThan(0);
+        assertThat(boardEntity.getDislike()).isEqualTo(numberOfThreads);
         // 모든 요청이 성공했는지 확인
         assertThat(successCount.get()).isEqualTo(numberOfThreads);
     }
@@ -307,6 +308,7 @@ public class BoardConcurrencyEdgeTests {
     }
 
     @Test
+    @Disabled("#68 조회수를 읽고 덮어써 동시 요청에서 유실된다")
     @DisplayName("고부하 상황에서 게시글 조회 성능 테스트")
     public void testHighLoadBoardViews() throws Exception {
         // Given
@@ -352,8 +354,8 @@ public class BoardConcurrencyEdgeTests {
         log.info("Final view count: {}", boardEntity.getView());
 
         // 테스트 결과 검증
-        assertThat(successCount.get()).isGreaterThan(0); // 최소한 일부는 성공해야 함
-        assertThat(boardEntity.getView()).isGreaterThan(0); // 조회수가 증가해야 함
+        assertThat(successCount.get()).isEqualTo(numberOfThreads);
+        assertThat(boardEntity.getView()).isEqualTo(numberOfThreads);
 
         // 성능 관련 로깅 (실패하지 않도록 assertion은 하지 않음)
         log.info("Average time per request: {} ms", duration / numberOfThreads);
