@@ -1,0 +1,55 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/edumeet?connectionTimeZone=Asia/Seoul&forceConnectionTimeZoneToSession=true
+    username: edumeet
+    password: edumeet
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  mail:
+    host: localhost
+    port: 25
+    username: local@edumeet.local
+    password: local
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: local-client-id
+            client-secret: local-client-secret
+            redirect-uri: http://localhost:8080/login/oauth2/code/kakao
+  cloud:
+    aws:
+      credentials:
+        access-key: local-access-key
+        secret-key: local-secret-key
+      region:
+        static: ap-northeast-2
+      s3:
+        bucket: local-bucket
+
+edumeet:
+  upload:
+    path: upload
+
+front:
+  url: http://localhost:3000
+  url2: http://localhost:3001
+
+jwt:
+  secret: j+bPHLasgDAbTOpj3cS7V6RA/XJPKqa20cNF7FLqq30OCItxVhbZ5pLlWSiIAF/G
+  expiration_time: 3600000
+
+openvidu:
+  url: ws://localhost:7880
+  livekit:
+    api:
+      key: local-api-key
+      secret: local-api-secret
