@@ -66,3 +66,9 @@ openvidu:
     api:
       key: ${LIVEKIT_API_KEY}
       secret: ${LIVEKIT_API_SECRET}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
