@@ -51,6 +51,11 @@ openvidu:
       key: test-key
       secret: test-secret-test-secret-test-secret
 
+management:
+  health:
+    mail:
+      enabled: false
+
 logging:
   level:
     org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: warn
