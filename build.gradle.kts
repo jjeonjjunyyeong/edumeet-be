@@ -100,7 +100,9 @@ dependencies {
 
 // 기본 테스트 태스크 (MySQL 테스트 제외)
 tasks.named<Test>("test") {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags("query-count")
+    }
 
     systemProperty("spring.profiles.active", "test")
 
@@ -111,6 +113,28 @@ tasks.named<Test>("test") {
 
     // 테스트 파일 패턴 지정
     include("**/*Test.class", "**/*Tests.class", "**/*IT.class")
+}
+
+// 요청당 쿼리 수 기록. perf/restore.sh로 측정 DB를 띄운 뒤 실행한다
+tasks.register<Test>("queryCount") {
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("query-count")
+    }
+
+    systemProperty("spring.profiles.active", "test")
+    systemProperty(
+        "spring.datasource.url",
+        "jdbc:mysql://127.0.0.1:3306/edumeet?connectionTimeZone=Asia/Seoul&forceConnectionTimeZoneToSession=true",
+    )
+    systemProperty("spring.datasource.username", "edumeet")
+    systemProperty("spring.datasource.password", "edumeet")
+
+    outputs.upToDateWhen { false }
+    testLogging {
+        showStandardStreams = true
+    }
 }
 
 // QueryDSL Q클래스 생성을 위한 소스 경로 설정
