@@ -9,7 +9,7 @@ RUN gradle dependencies --no-daemon
 COPY src src
 RUN gradle bootJar --no-daemon
 
-FROM openjdk:17-jdk-slim
+FROM eclipse-temurin:17.0.21.1_2-jre-resolute
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
