@@ -48,6 +48,19 @@
 - 이미지 썸네일 생성
 - 업로드용 Presigned URL 발급
 
+## 로컬 실행
+
+Docker, JDK 17 필요.
+
+```bash
+docker compose -f perf/compose.yml up -d mysql redis
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+`local` 프로필은 위 MySQL·Redis에 연결하고, 외부 서비스(메일, 카카오, S3, LiveKit)는 가짜 값을 씀. 메일 발송, 카카오 로그인, 파일 업로드는 동작하지 않음.
+
+앱까지 컨테이너로 띄울 때는 `docker compose -f perf/compose.yml up -d --build`. 앱은 `prod` 프로필로 18080 포트에 뜨고, 측정용 자원 제한(앱 CPU 2·메모리 1GB, MySQL CPU 2·메모리 2GB)이 걸림.
+
 ## 리팩토링
 
 - 0단계 기준선: 설정 파일 커밋, Flyway 스키마 고정, 코드 포맷 통일, CI ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/baseline...stage-0))

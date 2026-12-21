@@ -1,0 +1,71 @@
+name: edumeet-perf
+
+services:
+  app:
+    build:
+      context: ..
+    environment:
+      TZ: Asia/Seoul
+      JAVA_OPTS: -XX:InitialRAMPercentage=75 -XX:MaxRAMPercentage=75
+      DB_URL: jdbc:mysql://mysql:3306/edumeet?connectionTimeZone=Asia/Seoul&forceConnectionTimeZoneToSession=true
+      DB_USERNAME: edumeet
+      DB_PASSWORD: edumeet
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: oX12ea93AA4aUS3u/qGy8Pzp0lB8LfluFDjHlsUm1/915u5Is5xA6EMF+8JqzT5B
+      JWT_EXPIRATION_TIME: 3600000
+      MAIL_HOST: localhost
+      MAIL_PORT: 25
+      MAIL_USERNAME: perf@edumeet.local
+      MAIL_PASSWORD: perf
+      KAKAO_CLIENT_ID: perf-client-id
+      KAKAO_CLIENT_SECRET: perf-client-secret
+      KAKAO_REDIRECT_URI: http://localhost:18080/login/oauth2/code/kakao
+      AWS_ACCESS_KEY: perf-access-key
+      AWS_SECRET_KEY: perf-secret-key
+      AWS_REGION: ap-northeast-2
+      AWS_S3_BUCKET: perf-bucket
+      UPLOAD_PATH: /tmp/upload
+      FRONT_URL: http://localhost:3000
+      FRONT_URL2: http://localhost:3001
+      OPENVIDU_URL: ws://localhost:7880
+      LIVEKIT_API_KEY: perf-api-key
+      LIVEKIT_API_SECRET: perf-api-secret
+    ports:
+      - "18080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1g
+
+  mysql:
+    image: mysql:8.0.46
+    environment:
+      TZ: Asia/Seoul
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: edumeet
+      MYSQL_USER: edumeet
+      MYSQL_PASSWORD: edumeet
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+
+  redis:
+    image: redis:7.4.12-alpine
+    ports:
+      - "6379:6379"
