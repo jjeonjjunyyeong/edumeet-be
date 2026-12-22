@@ -61,6 +61,18 @@ docker compose -f perf/compose.yml up -d mysql redis
 
 앱까지 컨테이너로 띄울 때는 `docker compose -f perf/compose.yml up -d --build`. 앱은 `prod` 프로필로 18080 포트에 뜨고, 측정용 자원 제한(앱 CPU 2·메모리 1GB, MySQL CPU 2·메모리 2GB)이 걸림.
 
+### 측정
+
+[k6](https://k6.io) 필요. Windows에서는 Git Bash로 실행.
+
+```bash
+./perf/seed.sh        # 시드 데이터를 만들고 perf/dump에 덤프 저장
+./perf/measure.sh     # 덤프를 복원해 가며 전체 시나리오 측정. ./perf/measure.sh 2a 4c처럼 골라서도 가능
+./perf/restore.sh && ./gradlew queryCount    # 요청당 쿼리 수
+```
+
+측정 결과는 `perf/result`에 저장됨. 스크립트는 측정용 컨테이너와 볼륨을 지우고 다시 만듦.
+
 ## 리팩토링
 
 - 0단계 기준선: 설정 파일 커밋, Flyway 스키마 고정, 코드 포맷 통일, CI ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/baseline...stage-0))
