@@ -47,7 +47,9 @@ measure_load() {
     local out=result/8.tsv
     : > "$out"
     for _ in $(seq 1 "${ROUNDS:-3}"); do
-        restore 1a
+        # 섞은 요청이 모두 JIT 워밍업을 거치게 한다
+        ./restore.sh >&2
+        k6 run --quiet -e STAGES=20 -e SECONDS="$WARMUP_SECONDS" k6/load.js > /dev/null
         k6 run --quiet ${STAGES:+-e STAGES="$STAGES"} -e SECONDS="$MEASURE_SECONDS" k6/load.js >> "$out"
     done
     local vus stage
