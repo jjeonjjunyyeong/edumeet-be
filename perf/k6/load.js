@@ -1,11 +1,12 @@
 import exec from 'k6/execution';
 import { sleep } from 'k6';
 import { Trend } from 'k6/metrics';
-import { PATHS, get, login } from './requests.js';
+import { PATHS, get, getWithin, login } from './requests.js';
 
 const STAGES = (__ENV.STAGES || '10,50,100,200').split(',').map(Number);
 const SECONDS = Number(__ENV.SECONDS || 60);
-const GRACEFUL_STOP = 30;
+// k6의 요청 제한 시간과 같게 두어 느린 요청이 잘리지 않게 한다
+const GRACEFUL_STOP = 60;
 const MIX = ['1', '2a', '3', '4a'];
 
 const active = new Trend('pool_active');
@@ -25,7 +26,7 @@ STAGES.forEach((vus, i) => {
     scenarios[`pool_${vus}`] = { ...common, vus: 1, exec: 'pool' };
     thresholds[`checks{scenario:load_${vus}}`] = ['rate>=0'];
     thresholds[`http_req_duration{scenario:load_${vus}}`] = ['p(95)>=0'];
-    thresholds[`http_reqs{scenario:load_${vus}}`] = ['count>=0'];
+    thresholds[`completed{scenario:load_${vus}}`] = ['count>=0'];
     thresholds[`pool_active{scenario:pool_${vus}}`] = ['max>=0'];
     thresholds[`pool_pending{scenario:pool_${vus}}`] = ['max>=0'];
 });
@@ -36,7 +37,7 @@ export const setup = () => login('8');
 
 export function load(token) {
     const turn = exec.vu.idInTest + exec.vu.iterationInScenario;
-    get(PATHS[MIX[turn % MIX.length]](), token);
+    getWithin(SECONDS, PATHS[MIX[turn % MIX.length]](), token);
 }
 
 export function pool(token) {
@@ -57,7 +58,7 @@ export function handleSummary({ metrics }) {
         return [
             duration.med,
             duration['p(95)'],
-            values(`http_reqs{scenario:load_${vus}}`).count / SECONDS,
+            values(`completed{scenario:load_${vus}}`).count / SECONDS,
             (1 - values(`checks{scenario:load_${vus}}`).rate) * 100,
             values(`pool_active{scenario:pool_${vus}}`).max,
             values(`pool_pending{scenario:pool_${vus}}`).med,
