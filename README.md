@@ -71,6 +71,14 @@ docker compose -f perf/compose.yml up -d mysql redis
 ./perf/restore.sh && ./gradlew queryCount    # 요청당 쿼리 수
 ```
 
+앱과 k6를 다른 서버에 두고 잴 때는 k6 서버에서 실행. 앱 서버에는 Docker, k6 서버에는 Docker CLI와 k6가 필요하고, k6 서버에서 앱 서버로 SSH 키 접속이 돼야 함. 시드 덤프는 로컬에서 만들어 k6 서버의 `perf/dump`에 복사.
+
+```bash
+export DOCKER_HOST=ssh://<사용자>@<앱 서버>
+export BASE_URL=http://<앱 서버>:18080
+./perf/measure.sh
+```
+
 측정 결과는 `perf/result`에 저장됨. 스크립트는 측정용 컨테이너와 볼륨을 지우고 다시 만듦.
 
 ## 리팩토링
