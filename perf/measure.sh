@@ -10,7 +10,7 @@ if [ $# -eq 0 ]; then
     SCENARIOS=(1a 1b 2a 2b 2c 3 4a 4b 4c 5 6 8 9)
 fi
 MEASURE_SECONDS=${SECONDS_PER_ROUND:-60}
-WARMUP_SECONDS=${WARMUP_SECONDS:-30}
+WARMUP_SECONDS=${WARMUP_SECONDS:-300}
 
 single() { k6 run --quiet -e SCENARIO="$1" -e SECONDS="$2" k6/single.js; }
 
