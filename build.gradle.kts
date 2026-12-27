@@ -42,7 +42,6 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
-    implementation("org.springframework.data:spring-data-redis:3.2.5")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     // Spring Security
     implementation("org.springframework.boot:spring-boot-starter-security")
