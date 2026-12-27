@@ -85,3 +85,4 @@ export BASE_URL=http://<앱 서버>:18080
 
 - 0단계 기준선: 설정 파일 커밋, Flyway 스키마 고정, 코드 포맷 통일, CI ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/baseline...stage-0))
 - 1단계 테스트 안전망: MySQL 컨테이너 위 통합 테스트, 실제 JWT 요청, 결함 재현 테스트를 이슈 번호와 함께 꺼 둠 ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/stage-0...stage-1))
+- 1.5단계 기준 측정: 시드 데이터와 k6 시나리오로 변경 전 응답 시간·처리량·쿼리 수를 기록 ([변경 내역](https://github.com/jjeonjjunyyeong/edumeet-be/compare/stage-1...stage-1.5), [측정 결과](https://github.com/jjeonjjunyyeong/edumeet-be/issues/88#issuecomment-8114567172))
