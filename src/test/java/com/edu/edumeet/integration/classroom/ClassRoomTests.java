@@ -277,14 +277,14 @@ class ClassRoomTests {
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("없는 클래스를 상세 조회하면 404")
     void classDetailNotFoundTest() throws Exception {
-        send(ownerToken, get(BASE + "/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
+        send(ownerToken, get(BASE + "/" + Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLASS_NOT_FOUND"));
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("가입하지 않은 이메일을 초대하면 404이고 초대가 생기지 않는다")
     void inviteUnknownEmailTest() throws Exception {
         Long classId = createClass();
@@ -293,31 +293,103 @@ class ClassRoomTests {
                         ownerToken,
                         post(BASE + "/" + classId + "/invite"),
                         Map.of("emails", List.of("nobody@edumeet.test")))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"));
 
         assertThat(classInviteRepository.findAll())
                 .noneMatch(invite -> invite.getClassRoom().getId().equals(classId));
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("받은 초대 없이 수락하면 404이고 멤버가 되지 않는다")
     void acceptWithoutInviteTest() throws Exception {
         Long classId = createClass();
 
-        respond(classId, InviteStatus.ACCEPTED).andExpect(status().isNotFound());
+        respond(classId, InviteStatus.ACCEPTED)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INVITE_NOT_FOUND"));
 
         assertThat(classMemberRepository.existsByClassRoomIdAndMemberId(classId, studentId))
                 .isFalse();
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("멤버가 아닌 학생을 강제 퇴장시키면 404")
     void evictNonMemberTest() throws Exception {
         Long classId = createClass();
 
-        evict(classId).andExpect(status().isNotFound());
+        evict(classId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLASS_MEMBER_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("방장이 아닌 회원이 초대, 강제 퇴장, 삭제를 하면 403이고 클래스는 그대로다")
+    void notOwnerTest() throws Exception {
+        Long classId = createClass();
+        join(classId);
+
+        send(
+                        studentToken,
+                        post(BASE + "/" + classId + "/invite"),
+                        Map.of("emails", List.of(OWNER_EMAIL)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        send(
+                        studentToken,
+                        delete(BASE + "/eviction"),
+                        Map.of("classId", classId, "email", STUDENT_EMAIL))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        send(studentToken, delete(BASE + "/" + classId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        assertThat(classInviteRepository.findByClassRoomIdAndInviteeId(classId, ownerId)).isEmpty();
+        assertThat(classMemberRepository.existsByClassRoomIdAndMemberId(classId, studentId))
+                .isTrue();
+        assertThat(classRepository.findById(classId).orElseThrow().getIsDeleted()).isFalse();
+    }
+
+    @Test
+    @DisplayName("거절한 초대를 수락하면 409이고 멤버가 되지 않는다")
+    void acceptAfterDenialTest() throws Exception {
+        Long classId = createClass();
+        invite(classId);
+        respond(classId, InviteStatus.DENIED);
+
+        respond(classId, InviteStatus.ACCEPTED)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVITE_ALREADY_ANSWERED"));
+
+        assertThat(classMemberRepository.existsByClassRoomIdAndMemberId(classId, studentId))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("초대에 수락이나 거절이 아닌 상태로 응답하면 400이고 초대는 그대로다")
+    void respondWithInvalidStatusTest() throws Exception {
+        Long classId = createClass();
+        invite(classId);
+
+        respond(classId, InviteStatus.APPLIED)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        assertThat(findInvite(classId).getStatus()).isEqualTo(InviteStatus.APPLIED);
+    }
+
+    @Test
+    @DisplayName("방장이 자신을 강제 퇴장시키면 400")
+    void evictOwnerTest() throws Exception {
+        Long classId = createClass();
+
+        send(
+                        ownerToken,
+                        delete(BASE + "/eviction"),
+                        Map.of("classId", classId, "email", OWNER_EMAIL))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CANNOT_EVICT_OWNER"));
     }
 
     private Long createClass() throws Exception {

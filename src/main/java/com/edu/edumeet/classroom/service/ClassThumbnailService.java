@@ -1,6 +1,8 @@
 package com.edu.edumeet.classroom.service;
 
 import com.edu.edumeet.classroom.dto.response.ThumbnailUploadResultDto;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.s3.util.LocalUploader;
 import com.edu.edumeet.s3.util.S3Uploader;
 import java.io.File;
@@ -167,24 +169,20 @@ public class ClassThumbnailService {
     /** 파일 검증 */
     private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("파일이 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         String originalFilename = file.getOriginalFilename();
         if (originalFilename == null || originalFilename.trim().isEmpty()) {
-            throw new IllegalArgumentException("파일명이 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         if (!isImageFile(file)) {
-            throw new IllegalArgumentException(
-                    "이미지 파일만 업로드할 수 있습니다. 허용된 확장자: " + ALLOWED_IMAGE_EXTENSIONS);
+            throw new EduMeetException(ErrorCode.UNSUPPORTED_IMAGE_TYPE);
         }
 
         if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException(
-                    String.format(
-                            "파일 크기가 너무 큽니다. 최대: %.1fMB, 현재: %.1fMB",
-                            MAX_FILE_SIZE / (1024.0 * 1024.0), file.getSize() / (1024.0 * 1024.0)));
+            throw new EduMeetException(ErrorCode.PAYLOAD_TOO_LARGE);
         }
     }
 
