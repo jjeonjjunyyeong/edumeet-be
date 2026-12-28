@@ -2,6 +2,8 @@ package com.edu.edumeet.member.service;
 
 import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.email.presentation.dto.request.EmailRequest;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.domain.RefreshToken;
 import com.edu.edumeet.member.dto.request.LoginRequestDto;
@@ -58,7 +60,7 @@ public class MemberService {
         Member member =
                 memberRepository
                         .findByEmail(email)
-                        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회원입니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
 
         if (member.getId() == null) {
             log.error("조회된 Member의 ID가 null입니다! - email: {}", email);
@@ -109,7 +111,7 @@ public class MemberService {
         log.info("토큰 재발급 요청");
 
         if (!jwtService.isTokenValid(refreshTokenValue)) {
-            throw new IllegalArgumentException("유효하지 않은 RefreshToken입니다.");
+            throw new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
 
         Long memberId = jwtService.getMemberIdFromToken(refreshTokenValue);
@@ -120,16 +122,15 @@ public class MemberService {
         RefreshToken storedRefreshToken =
                 refreshTokenRepository
                         .findByMemberId(memberId)
-                        .orElseThrow(
-                                () -> new IllegalArgumentException("저장된 RefreshToken을 찾을 수 없습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN));
 
         if (!storedRefreshToken.getToken().equals(refreshTokenValue)) {
-            throw new IllegalArgumentException("유효하지 않은 RefreshToken입니다.");
+            throw new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
 
         if (storedRefreshToken.isExpired(LocalDateTime.now())) {
             refreshTokenRepository.deleteByMemberId(memberId);
-            throw new IllegalArgumentException("만료된 RefreshToken입니다.");
+            throw new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
 
         String newAccessToken = jwtService.generateAccessToken(memberId, email);
@@ -146,15 +147,13 @@ public class MemberService {
     public Member getMemberByEmail(String email) {
         return memberRepository
                 .findByEmail(email)
-                .orElseThrow(
-                        () -> new IllegalArgumentException("해당 이메일의 사용자를 찾을 수 없습니다: " + email));
+                .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     public Member getMemberById(Long memberId) {
         return memberRepository
                 .findById(memberId)
-                .orElseThrow(
-                        () -> new IllegalArgumentException("해당 ID의 사용자를 찾을 수 없습니다: " + memberId));
+                .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     public void logout(Long memberId) {
@@ -168,13 +167,9 @@ public class MemberService {
     }
 
     public List<SignupResponseDto> searchByEmail(String keyword) {
-        if (keyword == null || keyword.trim().isEmpty()) {
-            throw new IllegalArgumentException("검색 키워드는 비어있을 수 없습니다.");
-        }
-
         String trimmedKeyword = keyword.trim();
         if (trimmedKeyword.length() < 2) {
-            throw new IllegalArgumentException("검색 키워드는 최소 2자 이상이어야 합니다.");
+            throw new EduMeetException(ErrorCode.KEYWORD_TOO_SHORT);
         }
 
         log.info("회원 검색 요청 - keyword: {}", trimmedKeyword);
@@ -195,7 +190,7 @@ public class MemberService {
 
     private void validateIsExistsMember(String email) {
         if (memberRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException("이미 존재하는 회원입니다.");
+            throw new EduMeetException(ErrorCode.DUPLICATE_EMAIL);
         }
     }
 
@@ -205,13 +200,10 @@ public class MemberService {
                     new UsernamePasswordAuthenticationToken(email, password));
         } catch (DisabledException e) {
             log.warn("비활성화된 계정 로그인 시도: {}", email);
-            throw new IllegalArgumentException("비활성화된 계정입니다.");
+            throw new EduMeetException(ErrorCode.LOGIN_FAILED);
         } catch (BadCredentialsException e) {
             log.warn("잘못된 인증 정보 로그인 시도: {}", email);
-            throw new IllegalArgumentException("이메일 또는 비밀번호가 올바르지 않습니다.");
-        } catch (Exception e) {
-            log.error("인증 과정에서 예외 발생: {}", email, e);
-            throw new IllegalArgumentException("로그인 중 오류가 발생했습니다.");
+            throw new EduMeetException(ErrorCode.LOGIN_FAILED);
         }
     }
 

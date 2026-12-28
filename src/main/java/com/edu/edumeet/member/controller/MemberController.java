@@ -2,6 +2,8 @@ package com.edu.edumeet.member.controller;
 
 import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.email.presentation.dto.request.EmailRequest;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.dto.request.LoginRequestDto;
 import com.edu.edumeet.member.dto.request.RefreshTokenRequest;
@@ -102,33 +104,19 @@ public class MemberController {
             @RequestParam String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        try {
-            if (page < 0) {
-                return ResponseEntity.badRequest().build();
-            }
-            if (size <= 0 || size > 100) {
-                return ResponseEntity.badRequest().build();
-            }
-
-            List<SignupResponseDto> results = memberService.searchByEmail(keyword);
-
-            int start = page * size;
-            int end = Math.min(start + size, results.size());
-
-            if (start >= results.size()) {
-                return ResponseEntity.ok(List.of());
-            }
-
-            List<SignupResponseDto> pagedResults = results.subList(start, end);
-
-            return ResponseEntity.ok(pagedResults);
-
-        } catch (IllegalArgumentException e) {
-            log.warn("검색 요청 검증 실패: {}", e.getMessage());
-            return ResponseEntity.badRequest().build();
-        } catch (Exception e) {
-            log.error("회원 검색 중 오류 발생", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        if (page < 0 || size <= 0 || size > 100) {
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
+
+        List<SignupResponseDto> results = memberService.searchByEmail(keyword);
+
+        int start = page * size;
+        int end = Math.min(start + size, results.size());
+
+        if (start >= results.size()) {
+            return ResponseEntity.ok(List.of());
+        }
+
+        return ResponseEntity.ok(results.subList(start, end));
     }
 }
