@@ -7,6 +7,8 @@ import com.edu.edumeet.classroom.dto.request.EvictionRequestDto;
 import com.edu.edumeet.classroom.dto.response.ClassInfoResponseDto;
 import com.edu.edumeet.classroom.dto.response.ThumbnailUploadResultDto;
 import com.edu.edumeet.classroom.repository.*;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.dto.response.SignupResponseDto;
 import com.edu.edumeet.member.repository.MemberRepository;
@@ -97,7 +99,7 @@ public class ClassService {
     private Member getMemberOrThrow(Long memberId) {
         return memberRepository
                 .findById(memberId)
-                .orElseThrow(() -> new IllegalArgumentException("해당 회원이 존재하지 않습니다."));
+                .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     private void saveTags(List<String> tags, ClassRoom classRoom) {
@@ -162,7 +164,7 @@ public class ClassService {
                 classRepository
                         .findById(classRoomId)
                         .filter(c -> Boolean.FALSE.equals(c.getIsDeleted()))
-                        .orElseThrow(() -> new IllegalArgumentException("클래스를 찾을 수 없습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         return ClassInfoResponseDto.builder()
                 .classId(classRoom.getId())
@@ -182,10 +184,10 @@ public class ClassService {
         ClassRoom classRoom =
                 classRepository
                         .findById(classRoomId)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 클래스를 찾을 수 없습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         if (!classRoom.getMember().getId().equals(memberId)) {
-            throw new IllegalArgumentException("클래스를 삭제할 권한이 없습니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         classRoom.markAsDeleted();
@@ -201,17 +203,17 @@ public class ClassService {
         ClassRoom classRoom =
                 classRepository
                         .findById(classId)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 클래스는 존재하지 않습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         if (!classRoom.getMember().getId().equals(memberId)) {
-            throw new IllegalArgumentException("권한이 없습니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         for (String email : emails) {
             Member invitee =
                     memberRepository
                             .findByEmail(email)
-                            .orElseThrow(() -> new IllegalArgumentException("해당 회원이 존재하지 않습니다."));
+                            .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
 
             boolean alreadyInvited =
                     classInviteRepository.existsByClassRoomAndInvitee(classRoom, invitee);
@@ -256,17 +258,17 @@ public class ClassService {
         InviteStatus newStatus = classStatusChangeRequestDto.getStatus();
 
         if (newStatus != InviteStatus.ACCEPTED && newStatus != InviteStatus.DENIED) {
-            throw new IllegalArgumentException("유효하지 않은 초대 상태입니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         ClassInvite invite =
                 classInviteRepository
                         .findByClassRoomIdAndInviteeId(
                                 classStatusChangeRequestDto.getClassId(), memberId)
-                        .orElseThrow(() -> new IllegalArgumentException("초대 정보를 찾을 수 없습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.INVITE_NOT_FOUND));
 
         if (invite.getStatus() != InviteStatus.APPLIED) {
-            throw new IllegalArgumentException("이미 응답한 초대는 상태를 변경할 수 없습니다.");
+            throw new EduMeetException(ErrorCode.INVITE_ALREADY_ANSWERED);
         }
 
         if (newStatus == InviteStatus.ACCEPTED) {
@@ -287,13 +289,13 @@ public class ClassService {
         ClassRoom classRoom =
                 classRepository
                         .findByIdAndIsDeletedFalse(classId)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 클래스를 찾을 수 없습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         boolean isMember =
                 classMemberRepository.existsByClassRoomIdAndMemberId(classId, memberId)
                         || classRoom.getMember().getId().equals(memberId);
         if (!isMember) {
-            throw new IllegalArgumentException("해당 클래스에 접근할 수 없습니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         List<ClassMember> classMembers = classMemberRepository.findAllByClassRoomId(classId);
@@ -329,27 +331,27 @@ public class ClassService {
         Member memberEntity =
                 memberRepository
                         .findByEmail(email)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 이메일의 회원이 존재하지 않습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
 
         Long studentId = memberEntity.getId();
 
         ClassRoom classRoom =
                 classRepository
                         .findByIdAndIsDeletedFalse(classId)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 클래스가 존재하지 않습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         if (!classRoom.getMember().getId().equals(requesterId)) {
-            throw new IllegalArgumentException("해당 작업에 대한 권한이 없습니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         if (requesterId.equals(studentId)) {
-            throw new IllegalArgumentException("방장은 스스로를 강제 퇴장시킬 수 없습니다.");
+            throw new EduMeetException(ErrorCode.CANNOT_EVICT_OWNER);
         }
 
         ClassMember classMember =
                 classMemberRepository
                         .findByClassRoomIdAndMemberId(classId, studentId)
-                        .orElseThrow(() -> new IllegalArgumentException("클래스에 해당 학생이 존재하지 않습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_MEMBER_NOT_FOUND));
 
         classMemberRepository.delete(classMember);
     }

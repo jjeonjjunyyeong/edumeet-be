@@ -215,11 +215,11 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#36 멤버 검사의 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("비멤버는 멤버 목록을 조회할 수 없다")
     void outsiderMembersTest() throws Exception {
         send(outsiderToken, get("/api/v1/classroom/" + classId + "/members"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
