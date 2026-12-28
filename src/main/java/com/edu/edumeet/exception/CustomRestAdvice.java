@@ -1,73 +1,90 @@
 package com.edu.edumeet.exception;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
-@Log4j2
-public class CustomRestAdvice {
-    // Valid 과정에서 문제가 발생하면 처리할 수 있도록
-    // ResControllerAdvice를 설계하자
-    @ExceptionHandler(BindException.class)
-    @ResponseStatus(HttpStatus.EXPECTATION_FAILED)
-    public ResponseEntity<Map<String, String>> handleBindException(BindException e) {
-        log.error(e);
+@Slf4j
+public class CustomRestAdvice extends ResponseEntityExceptionHandler {
 
-        Map<String, String> errorMap = new HashMap<>();
+    @ExceptionHandler
+    public ProblemDetail handleEduMeetException(EduMeetException e) {
+        return problem(e.getErrorCode());
+    }
 
-        if (e.hasErrors()) {
-            BindingResult bindingResult = e.getBindingResult();
+    @ExceptionHandler
+    public ProblemDetail handleAccessDenied(AccessDeniedException e) {
+        return problem(ErrorCode.FORBIDDEN);
+    }
 
-            bindingResult
-                    .getFieldErrors()
-                    .forEach(
-                            fieldError -> {
-                                errorMap.put(fieldError.getField(), fieldError.getCode());
-                            });
+    @ExceptionHandler
+    public ProblemDetail handleBindException(BindException e) {
+        return invalidInput(e.getBindingResult());
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        log.error("제약 조건 위반", e);
+        return problem(ErrorCode.INVALID_INPUT);
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleUnexpected(Exception e) {
+        log.error("처리하지 못한 예외", e);
+        return problem(ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException e,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return ResponseEntity.badRequest().body(invalidInput(e.getBindingResult()));
+    }
+
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(
+            Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (body instanceof ProblemDetail problem) {
+            ErrorCode errorCode = ErrorCode.from(status);
+            problem.setDetail(errorCode.getMessage());
+            problem.setProperty("code", errorCode.name());
         }
-
-        return ResponseEntity.badRequest().body(errorMap);
+        return super.createResponseEntity(body, headers, status, request);
     }
 
-    // 서버의 문제가 아니라 데이터의 문제가 있다고 전송
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    @ResponseStatus(HttpStatus.EXPECTATION_FAILED)
-    public ResponseEntity<Map<String, String>> handleFKException(Exception e) {
-
-        log.error(e);
-
-        Map<String, String> errorMap = new HashMap<>();
-
-        errorMap.put("time", "" + System.currentTimeMillis());
-        errorMap.put("message", "constraint fails");
-        return ResponseEntity.badRequest().body(errorMap);
+    private ProblemDetail invalidInput(BindingResult bindingResult) {
+        ProblemDetail problem = problem(ErrorCode.INVALID_INPUT);
+        problem.setProperty(
+                "errors", bindingResult.getFieldErrors().stream().map(this::toMessage).toList());
+        return problem;
     }
 
-    // 데이터가 존재하지 않는 경우의 처리
-    @ExceptionHandler({
-        NoSuchElementException.class,
-        EmptyResultDataAccessException.class
-    }) // 존재하지 않는 번호의 삭제 예외
-    @ResponseStatus(HttpStatus.EXPECTATION_FAILED)
-    public ResponseEntity<Map<String, String>> handleNoSuchElement(Exception e) {
-
-        log.error(e);
-
-        Map<String, String> errorMap = new HashMap<>();
-
-        errorMap.put("time", "" + System.currentTimeMillis());
-        errorMap.put("msg", "No Such Element Exception");
-        return ResponseEntity.badRequest().body(errorMap);
+    private FieldMessage toMessage(FieldError error) {
+        String message = error.isBindingFailure() ? "형식이 올바르지 않습니다." : error.getDefaultMessage();
+        return new FieldMessage(error.getField(), message);
     }
+
+    private ProblemDetail problem(ErrorCode errorCode) {
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(errorCode.getStatus(), errorCode.getMessage());
+        problem.setProperty("code", errorCode.name());
+        return problem;
+    }
+
+    private record FieldMessage(String field, String message) {}
 }
