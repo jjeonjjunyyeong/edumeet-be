@@ -84,7 +84,6 @@ class MemberTokenTests {
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 오류 페이지로 넘어간다")
     @DisplayName("비밀번호가 틀리면 401이고 refresh 토큰을 저장하지 않는다")
     void loginWithWrongPasswordTest() throws Exception {
         mockMvc.perform(
@@ -92,7 +91,8 @@ class MemberTokenTests {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         json(Map.of("email", EMAIL, "password", "wrong-password"))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
 
         assertThat(refreshTokenRepository.findByMemberId(memberId)).isEmpty();
     }
@@ -132,7 +132,6 @@ class MemberTokenTests {
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 오류 페이지로 넘어간다")
     @DisplayName("로그아웃한 뒤 refresh 토큰으로 재발급하면 401이다")
     void refreshAfterLogoutTest() throws Exception {
         JsonNode tokens = login();
@@ -151,9 +150,21 @@ class MemberTokenTests {
                                                 Map.of(
                                                         "refreshToken",
                                                         tokens.get("refreshToken").asText()))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
 
         assertThat(refreshTokenRepository.findByMemberId(memberId)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("깨진 refresh 토큰으로 재발급하면 401이다")
+    void refreshWithMalformedTokenTest() throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/members/refresh")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json(Map.of("refreshToken", "broken"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
     }
 
     @Test

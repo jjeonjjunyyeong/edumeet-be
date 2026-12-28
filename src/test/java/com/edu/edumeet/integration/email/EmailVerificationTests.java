@@ -6,6 +6,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -174,7 +175,6 @@ class EmailVerificationTests {
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 오류 페이지로 넘어간다")
     @DisplayName("이미 가입한 주소로 다시 가입하면 409이고 회원을 더 만들지 않는다")
     void signupDuplicateEmailTest() throws Exception {
         authCodeService.saveAuthCode(email, CODE);
@@ -184,11 +184,25 @@ class EmailVerificationTests {
 
         authCodeService.saveAuthCode(email, CODE);
         verifyCode(CODE).andExpect(status().isOk());
-        signup().andExpect(status().isConflict());
+        signup().andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"));
 
         assertThat(memberRepository.findByEmailContainingIgnoreCase(email))
                 .extracting(Member::getId)
                 .containsExactly(memberId);
+    }
+
+    @Test
+    @DisplayName("이미 가입한 주소를 확인하면 409다")
+    void emailCheckDuplicateTest() throws Exception {
+        signup().andExpect(status().isCreated());
+
+        mockMvc.perform(
+                        get("/api/v1/members/email-check")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json(Map.of("email", email))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"));
     }
 
     private ResultActions verifyCode(String code) throws Exception {
