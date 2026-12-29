@@ -1,5 +1,7 @@
 package com.edu.edumeet.board.domain;
 
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -108,7 +110,7 @@ public class BoardCategory {
     // 추천 게시글 기준값 변경
     public BoardCategory changeRecommendThreshold(int newThreshold) {
         if (newThreshold < 0) {
-            throw new IllegalArgumentException("추천 게시글 기준값은 0 이상이어야 합니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         return BoardCategory.builder()

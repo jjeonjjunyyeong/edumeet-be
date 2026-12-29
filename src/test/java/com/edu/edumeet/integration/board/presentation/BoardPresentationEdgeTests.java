@@ -14,6 +14,8 @@ import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.BoardDTO;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -90,8 +92,8 @@ public class BoardPresentationEdgeTests {
 
         // when & then
         assertThatThrownBy(() -> boardService.register(boardDTO))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("제목은 필수입니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
 
         log.info("제목 없는 게시글 등록 실패 확인");
     }
@@ -114,8 +116,8 @@ public class BoardPresentationEdgeTests {
 
         // when & then - 예외 발생을 기대해야 함
         assertThatThrownBy(() -> boardService.register(boardDTO))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("제목이 50자를 초과합니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
 
         log.info("긴 제목 게시글 등록 실패 확인: 제목 길이={}", longTitle.length());
     }
@@ -129,8 +131,8 @@ public class BoardPresentationEdgeTests {
 
         // when & then
         assertThatThrownBy(() -> boardService.readOne(nonExistentId))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("게시글을 찾을 수 없습니다: " + nonExistentId);
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOARD_NOT_FOUND);
 
         log.info("존재하지 않는 게시글 조회 실패 확인: ID={}", nonExistentId);
     }
@@ -153,8 +155,8 @@ public class BoardPresentationEdgeTests {
 
         // when & then
         assertThatThrownBy(() -> boardService.register(boardDTO))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("존재하지 않는 카테고리입니다: " + nonExistentCategoryId);
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
 
         log.info("존재하지 않는 카테고리로 게시글 등록 실패 확인: 카테고리 ID={}", nonExistentCategoryId);
     }
@@ -187,8 +189,8 @@ public class BoardPresentationEdgeTests {
 
         // when & then
         assertThatThrownBy(() -> boardService.modify(finalBoardDTO))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("게시글을 찾을 수 없습니다: " + finalBoardDTO.getId());
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOARD_NOT_FOUND);
 
         log.info("삭제된 게시글 수정 실패 확인: ID={}", testBoardId);
     }

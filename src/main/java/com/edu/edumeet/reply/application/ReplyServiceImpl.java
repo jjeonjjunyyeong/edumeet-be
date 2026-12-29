@@ -1,7 +1,10 @@
 package com.edu.edumeet.reply.application;
 
+import com.edu.edumeet.board.application.BoardRepository;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.reply.presentation.ReplyService;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import java.util.List;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Service;
 public class ReplyServiceImpl implements ReplyService {
 
     private final ReplyRepository replyRepository;
+    private final BoardRepository boardRepository;
 
     /**
      * 댓글 등록
@@ -28,11 +32,15 @@ public class ReplyServiceImpl implements ReplyService {
 
         // 모든 댓글에 공통으로 적용되는 유효성 검사
         if (replyDTO.getReplyText() == null || replyDTO.getReplyText().trim().isEmpty()) {
-            throw new IllegalArgumentException("댓글 내용은 비어있을 수 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         if (replyDTO.getReplyText().trim().length() > 255) {
-            throw new IllegalArgumentException("댓글 내용은 255자를 초과할 수 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
+        }
+
+        if (boardRepository.findById(replyDTO.getBoardId()).isEmpty()) {
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         // 부모 댓글 ID가 있는 경우 (대댓글) - 추가 검증
@@ -40,18 +48,17 @@ public class ReplyServiceImpl implements ReplyService {
             // 부모 댓글 조회
             ReplyDTO parentReply = replyRepository.read(replyDTO.getParentReplyId());
             if (parentReply == null) {
-                throw new IllegalArgumentException(
-                        "부모 댓글이 존재하지 않습니다: " + replyDTO.getParentReplyId());
+                throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
             }
 
             // 부모 댓글이 이미 대댓글인 경우 (최대 1계층까지만 허용)
             if (parentReply.getDepth() > 0) {
-                throw new IllegalArgumentException("대댓글에는 댓글을 달 수 없습니다. 최대 1계층까지만 허용됩니다.");
+                throw new EduMeetException(ErrorCode.REPLY_DEPTH_EXCEEDED);
             }
 
             // 다른 게시글의 댓글에 대한 대댓글 못달게
             if (!parentReply.getBoardId().equals(replyDTO.getBoardId())) {
-                throw new IllegalArgumentException("다른 게시글에 달려있는 댓글에 대댓글은 못답니다.");
+                throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
             }
 
             // 대댓글 깊이 설정
@@ -73,7 +80,11 @@ public class ReplyServiceImpl implements ReplyService {
     @Override
     public ReplyDTO read(Long reply_id) {
         log.info("댓글 조회: {}", reply_id);
-        return replyRepository.read(reply_id);
+        ReplyDTO reply = replyRepository.read(reply_id);
+        if (reply == null) {
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
+        }
+        return reply;
     }
 
     /**
@@ -87,17 +98,17 @@ public class ReplyServiceImpl implements ReplyService {
 
         // 댓글 내용 유효성 검사
         if (replyDTO.getReplyText() == null || replyDTO.getReplyText().trim().isEmpty()) {
-            throw new IllegalArgumentException("댓글 내용은 비어있을 수 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         if (replyDTO.getReplyText().trim().length() > 255) {
-            throw new IllegalArgumentException("댓글 내용은 255자를 초과할 수 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         // 댓글 존재 여부 확인
         ReplyDTO existingReply = replyRepository.read(replyDTO.getId());
         if (existingReply == null) {
-            throw new IllegalArgumentException("수정할 댓글이 존재하지 않습니다: " + replyDTO.getId());
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         replyRepository.modify(replyDTO);
@@ -115,7 +126,7 @@ public class ReplyServiceImpl implements ReplyService {
         // 댓글 존재 여부 확인
         ReplyDTO existingReply = replyRepository.read(reply_id);
         if (existingReply == null) {
-            throw new IllegalArgumentException("삭제할 댓글이 존재하지 않습니다: " + reply_id);
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         replyRepository.remove(reply_id);
