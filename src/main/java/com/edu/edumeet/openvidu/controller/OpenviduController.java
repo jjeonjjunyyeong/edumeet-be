@@ -1,10 +1,9 @@
 package com.edu.edumeet.openvidu.controller;
 
-import com.edu.edumeet.member.domain.SecurityMember;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.openvidu.dto.request.MeetingCreateRequestDto;
 import com.edu.edumeet.openvidu.dto.response.ClassMeetingInfoResponseDto;
 import com.edu.edumeet.openvidu.service.OpenviduService;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -24,39 +23,22 @@ public class OpenviduController {
 
     @PostMapping("/token")
     public ResponseEntity<Map<String, Object>> createToken(
-            @AuthenticationPrincipal SecurityMember member,
+            @AuthenticationPrincipal LoginMember member,
             @RequestBody MeetingCreateRequestDto meetingCreateRequestDto) {
-
-        Map<String, Object> response = new HashMap<>();
-
-        // 인증 확인
-        if (member == null) {
-            log.error("인증 실패 - SecurityMember가 null입니다");
-            response.put("success", false);
-            response.put("error", "인증이 필요합니다. 로그인 후 다시 시도해주세요.");
-            return ResponseEntity.status(401).body(response);
-        }
-
-        // SecurityMember 객체 상세 정보 로깅
-        log.info("SecurityMember 상세 정보:");
-        log.info("  - memberId: {}", member.getMemberId());
-        log.info("  - email: {}", member.getEmail());
-        log.info("  - member 객체: {}", member.getMember());
-        log.info("  - member.getId(): {}", member.getMember().getId());
 
         log.info(
                 "토큰 생성 요청 - member: {}, title: {}, classId: {}",
-                member.getEmail(),
+                member.email(),
                 meetingCreateRequestDto.getTitle(),
                 meetingCreateRequestDto.getClassId());
 
         // 미팅 생성
-        openviduService.create(member.getMemberId(), meetingCreateRequestDto);
+        openviduService.create(member.memberId(), meetingCreateRequestDto);
         log.info("미팅 생성 완료");
 
         // 토큰 생성
         Map<String, Object> tokenResult =
-                openviduService.createToken(meetingCreateRequestDto.getTitle(), member.getEmail());
+                openviduService.createToken(meetingCreateRequestDto.getTitle(), member.email());
         log.info("토큰 생성 완료 - roomName: {}", meetingCreateRequestDto.getTitle());
 
         return ResponseEntity.ok(tokenResult);
@@ -64,15 +46,15 @@ public class OpenviduController {
 
     @PatchMapping("/{meetingId}")
     public ResponseEntity<Map<String, String>> endMeeting(
-            @AuthenticationPrincipal SecurityMember member, @PathVariable Long meetingId) {
-        openviduService.endMeeting(member.getEmail(), meetingId);
+            @AuthenticationPrincipal LoginMember member, @PathVariable Long meetingId) {
+        openviduService.endMeeting(member.email(), meetingId);
         return ResponseEntity.ok(Map.of("message", "화상강의를 완료하였습니다."));
     }
 
     @GetMapping("/{classId}")
     public ResponseEntity<List<ClassMeetingInfoResponseDto>> getLiveList(
-            @AuthenticationPrincipal SecurityMember member, @PathVariable Long classId) {
-        return ResponseEntity.ok(openviduService.getMeetingList(member.getEmail(), classId));
+            @AuthenticationPrincipal LoginMember member, @PathVariable Long classId) {
+        return ResponseEntity.ok(openviduService.getMeetingList(member.email(), classId));
     }
 
     @GetMapping("/room/{roomName}")

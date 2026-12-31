@@ -79,6 +79,32 @@ class MemberSearchTests {
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
+    @Test
+    @DisplayName("검색어 하나로 볼 수 있는 회원은 모든 페이지를 합쳐 20명이다")
+    void searchLimitTest() throws Exception {
+        for (int i = 0; i < 25; i++) {
+            TestTokens.bearer(memberRepository, jwtService, "many" + i + "@edumeet.test");
+        }
+
+        search("many", "0", "100")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(20));
+        search("many", "1", "15")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5));
+        search("many", "2", "10")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("page가 아주 커도 빈 목록이다")
+    void largePageTest() throws Exception {
+        search("search", "21474837", "100")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private ResultActions search(String keyword, String page, String size) throws Exception {
         return mockMvc.perform(
                 get("/api/v1/members/search")

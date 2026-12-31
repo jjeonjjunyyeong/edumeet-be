@@ -76,7 +76,6 @@ public class SecurityConfig {
                                                 "/api/v1/members/signup",
                                                 "/api/v1/members/login",
                                                 "/api/v1/members/refresh",
-                                                "/login/oauth2/success",
                                                 "/oauth2/authorization/**",
                                                 "/api/v1/oauth2/token",
                                                 "/login/oauth2/code/**",
@@ -87,8 +86,7 @@ public class SecurityConfig {
                                                 "/webjars/**",
                                                 "/api/v1/members/send-code",
                                                 "/api/v1/members/verification",
-                                                "/api/v1/members/check-email",
-                                                "/api/v1/**")
+                                                "/api/v1/members/email-check")
                                         .permitAll()
                                         .anyRequest()
                                         .authenticated())
