@@ -223,14 +223,14 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#36 멤버 검사의 IllegalArgumentException을 컨트롤러가 400으로 바꾼다")
     @DisplayName("비멤버는 강의 토큰을 받을 수 없다")
     void outsiderMeetingTokenTest() throws Exception {
         send(
                         outsiderToken,
                         post("/api/v1/meetingroom/token"),
                         Map.of("title", "1교시", "description", "변수와 타입", "classId", classId))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test

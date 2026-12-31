@@ -1,5 +1,7 @@
 package com.edu.edumeet.util;
 
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -54,7 +56,7 @@ public class S3Downloader {
 
         } catch (NoSuchKeyException e) {
             log.error("S3 파일을 찾을 수 없음 - URL: {}", s3Url);
-            throw new IllegalArgumentException("파일을 찾을 수 없습니다: " + s3Url);
+            throw new EduMeetException(ErrorCode.MEETING_FILE_NOT_FOUND);
         } catch (Exception e) {
             log.error("S3 파일 다운로드 실패 - URL: {}", s3Url, e);
             throw new RuntimeException("S3 파일 다운로드에 실패했습니다: " + e.getMessage());
@@ -83,7 +85,7 @@ public class S3Downloader {
 
         } catch (NoSuchKeyException e) {
             log.error("S3 파일을 찾을 수 없음 - URL: {}", s3Url);
-            throw new IllegalArgumentException("파일을 찾을 수 없습니다: " + s3Url);
+            throw new EduMeetException(ErrorCode.MEETING_FILE_NOT_FOUND);
         } catch (Exception e) {
             log.error("S3 파일 메타데이터 조회 실패 - URL: {}", s3Url, e);
             throw new RuntimeException("S3 파일 메타데이터 조회에 실패했습니다: " + e.getMessage());

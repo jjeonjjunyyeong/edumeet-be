@@ -3,6 +3,8 @@ package com.edu.edumeet.openvidu.service;
 import com.edu.edumeet.classroom.domain.ClassRoom;
 import com.edu.edumeet.classroom.repository.ClassMemberRepository;
 import com.edu.edumeet.classroom.repository.ClassRepository;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.openvidu.domain.Meeting;
@@ -108,7 +110,7 @@ public class OpenviduService {
     public MeetingCreateResponseDto create(
             Long memberId, MeetingCreateRequestDto meetingCreateRequestDto) {
         log.info(
-                "📝 미팅 생성 시작 - memberId: {}, classId: {}, title: {}",
+                "미팅 생성 시작 - memberId: {}, classId: {}, title: {}",
                 memberId,
                 meetingCreateRequestDto.getClassId(),
                 meetingCreateRequestDto.getTitle());
@@ -116,16 +118,10 @@ public class OpenviduService {
         ClassRoom classRoom =
                 classRepository
                         .findById(meetingCreateRequestDto.getClassId())
-                        .orElseThrow(
-                                () -> {
-                                    log.error(
-                                            "❌ 클래스를 찾을 수 없습니다 - classId: {}",
-                                            meetingCreateRequestDto.getClassId());
-                                    return new IllegalArgumentException("클래스를 찾을 수 없습니다.");
-                                });
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         log.info(
-                "✅ 클래스 조회 완료 - classId: {}, classOwnerId: {}",
+                "클래스 조회 완료 - classId: {}, classOwnerId: {}",
                 classRoom.getId(),
                 classRoom.getMember().getId());
 
@@ -135,15 +131,10 @@ public class OpenviduService {
                 classMemberRepository.existsByClassRoomIdAndMemberId(
                         meetingCreateRequestDto.getClassId(), memberId);
 
-        log.info("🔍 권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
+        log.info("권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
 
         if (!isCreator && !isParticipant) {
-            log.error(
-                    "❌ 권한 없음 - 요청자: {}, 클래스 소유자: {}, 참여자 여부: {}",
-                    memberId,
-                    classRoom.getMember().getId(),
-                    isParticipant);
-            throw new IllegalArgumentException("해당 클래스의 생성자 또는 참여자가 아닙니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         Meeting meeting =
@@ -155,7 +146,7 @@ public class OpenviduService {
                         .build();
 
         meetingRepository.save(meeting);
-        log.info("✅ 미팅 생성 완료 - meetingId: {}, title: {}", meeting.getId(), meeting.getTitle());
+        log.info("미팅 생성 완료 - meetingId: {}, title: {}", meeting.getId(), meeting.getTitle());
 
         return MeetingCreateResponseDto.builder()
                 .title(meeting.getTitle())
@@ -169,47 +160,34 @@ public class OpenviduService {
         Meeting meeting =
                 meetingRepository
                         .findById(meetingId)
-                        .orElseThrow(() -> new IllegalArgumentException("미팅을 찾을 수 없습니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEETING_NOT_FOUND));
 
         meeting.endNow();
     }
 
     public List<ClassMeetingInfoResponseDto> getMeetingList(String email, Long classId) {
-        log.info("📋 미팅 목록 조회 시작 - email: {}, classId: {}", email, classId);
+        log.info("미팅 목록 조회 시작 - email: {}, classId: {}", email, classId);
 
         ClassRoom classRoom =
                 classRepository
                         .findById(classId)
-                        .orElseThrow(
-                                () -> {
-                                    log.error("❌ 클래스를 찾을 수 없습니다 - classId: {}", classId);
-                                    return new IllegalArgumentException("클래스를 찾을 수 없습니다.");
-                                });
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         // 사용자 ID 조회
         Member member =
                 memberRepository
                         .findByEmail(email)
-                        .orElseThrow(
-                                () -> {
-                                    log.error("❌ 사용자를 찾을 수 없습니다 - email: {}", email);
-                                    return new IllegalArgumentException("사용자를 찾을 수 없습니다.");
-                                });
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
 
         // 수업 생성자 또는 참여자인지 확인
         boolean isCreator = classRoom.getMember().getEmail().equals(email);
         boolean isParticipant =
                 classMemberRepository.existsByClassRoomIdAndMemberId(classId, member.getId());
 
-        log.info("🔍 권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
+        log.info("권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
 
         if (!isCreator && !isParticipant) {
-            log.error(
-                    "❌ 권한 없음 - 요청자: {}, 클래스 소유자: {}, 참여자 여부: {}",
-                    email,
-                    classRoom.getMember().getEmail(),
-                    isParticipant);
-            throw new IllegalArgumentException("해당 클래스의 생성자 또는 참여자가 아닙니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         List<ClassMeetingInfoResponseDto> meetings =
@@ -226,7 +204,7 @@ public class OpenviduService {
                                                 .build())
                         .toList();
 
-        log.info("✅ 미팅 목록 조회 완료 - 미팅 수: {}", meetings.size());
+        log.info("미팅 목록 조회 완료 - 미팅 수: {}", meetings.size());
         return meetings;
     }
 }
