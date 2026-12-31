@@ -33,20 +33,20 @@ public class MeetingSummaryService {
     public Map<String, String> uploadSummaryFiles(
             Long classId, Long meetingId, MultipartFile summaryMd, MultipartFile summaryPdf) {
 
-        log.info("📤 요약본 파일 업로드 시작 - classId: {}, meetingId: {}", classId, meetingId);
+        log.info("요약본 파일 업로드 시작 - classId: {}, meetingId: {}", classId, meetingId);
 
         // 1. 클래스 존재 여부 확인
-        log.info("🔍 ClassRepository 확인 중...");
+        log.info("ClassRepository 확인 중...");
         ClassRoom classRoom =
                 classRepository
                         .findById(classId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
-        log.info("✅ 클래스 조회 성공: {}", classRoom.getTitle());
+        log.info("클래스 조회 성공: {}", classRoom.getTitle());
 
         // 2. Meeting 조회 또는 생성
-        log.info("🔍 Meeting 조회/생성 중...");
+        log.info("Meeting 조회/생성 중...");
         Meeting meeting = findOrCreateMeeting(classId, meetingId, classRoom);
-        log.info("✅ Meeting 준비 완료: {}", meeting.getId());
+        log.info("Meeting 준비 완료: {}", meeting.getId());
 
         Map<String, String> result = new HashMap<>();
         String timestamp =
@@ -54,18 +54,18 @@ public class MeetingSummaryService {
         String s3Directory =
                 String.format(
                         "summaries/class_%s/meeting_%s_%s", classId, meeting.getId(), timestamp);
-        log.info("📁 S3 디렉토리: {}", s3Directory);
+        log.info("S3 디렉토리: {}", s3Directory);
 
         String primaryUrl = null; // s3url 필드에 저장할 주요 URL (PDF 우선, 없으면 MD)
         boolean hasUploadedFile = false;
 
         // 3. Markdown 파일 업로드
         if (summaryMd != null && summaryMd.getOriginalFilename() != null) {
-            log.info("🔍 Markdown 파일 업로드 시작... (size: {})", summaryMd.getSize());
+            log.info("Markdown 파일 업로드 시작... (size: {})", summaryMd.getSize());
 
             // 빈 파일 경고만 출력하고 계속 진행
             if (summaryMd.isEmpty()) {
-                log.warn("⚠️ Markdown 파일이 비어있지만 계속 진행합니다.");
+                log.warn("Markdown 파일이 비어있지만 계속 진행합니다.");
             } else {
                 validateMarkdownFile(summaryMd);
             }
@@ -75,16 +75,16 @@ public class MeetingSummaryService {
             result.put("summary_md_url", mdUrl);
             primaryUrl = mdUrl; // MD를 일단 primary로 설정
             hasUploadedFile = true;
-            log.info("✅ Markdown 파일 S3 업로드 완료: {}", mdUrl);
+            log.info("Markdown 파일 S3 업로드 완료: {}", mdUrl);
         }
 
         // 4. PDF 파일 업로드 (우선순위 높음)
         if (summaryPdf != null && summaryPdf.getOriginalFilename() != null) {
-            log.info("🔍 PDF 파일 업로드 시작... (size: {})", summaryPdf.getSize());
+            log.info("PDF 파일 업로드 시작... (size: {})", summaryPdf.getSize());
 
             // 빈 파일 경고만 출력하고 계속 진행
             if (summaryPdf.isEmpty()) {
-                log.warn("⚠️ PDF 파일이 비어있지만 계속 진행합니다.");
+                log.warn("PDF 파일이 비어있지만 계속 진행합니다.");
             } else {
                 validatePdfFile(summaryPdf);
             }
@@ -94,7 +94,7 @@ public class MeetingSummaryService {
             result.put("summary_pdf_url", pdfUrl);
             primaryUrl = pdfUrl; // PDF가 있으면 항상 primaryUrl로 덮어쓰기 (우선순위)
             hasUploadedFile = true;
-            log.info("✅ PDF 파일 S3 업로드 완료: {}", pdfUrl);
+            log.info("PDF 파일 S3 업로드 완료: {}", pdfUrl);
         }
 
         // 업로드된 파일이 하나도 없으면 에러
@@ -103,10 +103,10 @@ public class MeetingSummaryService {
         }
 
         // 5. Meeting 엔티티의 s3url 필드 업데이트 (primaryUrl은 항상 존재)
-        log.info("🔍 Meeting 엔티티 업데이트 중...");
+        log.info("Meeting 엔티티 업데이트 중...");
         meeting.changeS3Url(primaryUrl);
         meetingRepository.save(meeting);
-        log.info("✅ Meeting s3url 업데이트 완료 - meetingId: {}, s3url: {}", meeting.getId(), primaryUrl);
+        log.info("Meeting s3url 업데이트 완료 - meetingId: {}, s3url: {}", meeting.getId(), primaryUrl);
 
         // 업로드된 파일 정보 로깅
         StringBuilder uploadInfo = new StringBuilder("업로드된 파일: ");
@@ -129,7 +129,7 @@ public class MeetingSummaryService {
         result.put("uploaded_at", LocalDateTime.now().toString());
 
         log.info(
-                "🎉 요약본 업로드 완료 - classId: {}, meetingId: {}, primaryUrl: {}, uploadedFiles: {}",
+                "요약본 업로드 완료 - classId: {}, meetingId: {}, primaryUrl: {}, uploadedFiles: {}",
                 classId,
                 meeting.getId(),
                 primaryUrl,
@@ -155,7 +155,7 @@ public class MeetingSummaryService {
                 throw new EduMeetException(ErrorCode.MEETING_NOT_FOUND);
             }
 
-            log.info("📋 기존 Meeting 사용 - meetingId: {}", meetingId);
+            log.info("기존 Meeting 사용 - meetingId: {}", meetingId);
             return meeting;
         } else {
             // meetingId가 없으면 해당 클래스의 최신 미팅 조회 또는 새로 생성
@@ -164,7 +164,7 @@ public class MeetingSummaryService {
 
             if (latestMeeting.isPresent()) {
                 Meeting meeting = latestMeeting.get();
-                log.info("📋 최신 Meeting 사용 - meetingId: {}", meeting.getId());
+                log.info("최신 Meeting 사용 - meetingId: {}", meeting.getId());
                 return meeting;
             } else {
                 // 미팅이 없으면 새로 생성
@@ -182,7 +182,7 @@ public class MeetingSummaryService {
                                 .build();
 
                 Meeting savedMeeting = meetingRepository.save(newMeeting);
-                log.info("📋 새 Meeting 생성 - meetingId: {}", savedMeeting.getId());
+                log.info("새 Meeting 생성 - meetingId: {}", savedMeeting.getId());
                 return savedMeeting;
             }
         }
@@ -228,7 +228,7 @@ public class MeetingSummaryService {
         String fileName = file.getOriginalFilename();
 
         log.debug(
-                "📝 Markdown 파일 검증 - fileName: {}, contentType: {}, size: {}",
+                "Markdown 파일 검증 - fileName: {}, contentType: {}, size: {}",
                 fileName,
                 contentType,
                 file.getSize());
@@ -261,7 +261,7 @@ public class MeetingSummaryService {
         String fileName = file.getOriginalFilename();
 
         log.debug(
-                "📄 PDF 파일 검증 - fileName: {}, contentType: {}, size: {}",
+                "PDF 파일 검증 - fileName: {}, contentType: {}, size: {}",
                 fileName,
                 contentType,
                 file.getSize());

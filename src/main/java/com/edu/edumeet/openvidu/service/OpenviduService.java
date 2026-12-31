@@ -110,7 +110,7 @@ public class OpenviduService {
     public MeetingCreateResponseDto create(
             Long memberId, MeetingCreateRequestDto meetingCreateRequestDto) {
         log.info(
-                "📝 미팅 생성 시작 - memberId: {}, classId: {}, title: {}",
+                "미팅 생성 시작 - memberId: {}, classId: {}, title: {}",
                 memberId,
                 meetingCreateRequestDto.getClassId(),
                 meetingCreateRequestDto.getTitle());
@@ -121,7 +121,7 @@ public class OpenviduService {
                         .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
         log.info(
-                "✅ 클래스 조회 완료 - classId: {}, classOwnerId: {}",
+                "클래스 조회 완료 - classId: {}, classOwnerId: {}",
                 classRoom.getId(),
                 classRoom.getMember().getId());
 
@@ -131,7 +131,7 @@ public class OpenviduService {
                 classMemberRepository.existsByClassRoomIdAndMemberId(
                         meetingCreateRequestDto.getClassId(), memberId);
 
-        log.info("🔍 권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
+        log.info("권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
 
         if (!isCreator && !isParticipant) {
             throw new EduMeetException(ErrorCode.FORBIDDEN);
@@ -146,7 +146,7 @@ public class OpenviduService {
                         .build();
 
         meetingRepository.save(meeting);
-        log.info("✅ 미팅 생성 완료 - meetingId: {}, title: {}", meeting.getId(), meeting.getTitle());
+        log.info("미팅 생성 완료 - meetingId: {}, title: {}", meeting.getId(), meeting.getTitle());
 
         return MeetingCreateResponseDto.builder()
                 .title(meeting.getTitle())
@@ -166,7 +166,7 @@ public class OpenviduService {
     }
 
     public List<ClassMeetingInfoResponseDto> getMeetingList(String email, Long classId) {
-        log.info("📋 미팅 목록 조회 시작 - email: {}, classId: {}", email, classId);
+        log.info("미팅 목록 조회 시작 - email: {}, classId: {}", email, classId);
 
         ClassRoom classRoom =
                 classRepository
@@ -184,7 +184,7 @@ public class OpenviduService {
         boolean isParticipant =
                 classMemberRepository.existsByClassRoomIdAndMemberId(classId, member.getId());
 
-        log.info("🔍 권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
+        log.info("권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
 
         if (!isCreator && !isParticipant) {
             throw new EduMeetException(ErrorCode.FORBIDDEN);
@@ -204,7 +204,7 @@ public class OpenviduService {
                                                 .build())
                         .toList();
 
-        log.info("✅ 미팅 목록 조회 완료 - 미팅 수: {}", meetings.size());
+        log.info("미팅 목록 조회 완료 - 미팅 수: {}", meetings.size());
         return meetings;
     }
 }

@@ -27,10 +27,10 @@ public class MeetingSummaryController {
             @RequestParam(value = "summary_md", required = false) MultipartFile summaryMd,
             @RequestParam(value = "summary_pdf", required = false) MultipartFile summaryPdf) {
 
-        log.info("📝 파이썬에서 요약본 업로드 요청 - classId: {}, meetingId: {}", classId, meetingIdParam);
+        log.info("파이썬에서 요약본 업로드 요청 - classId: {}, meetingId: {}", classId, meetingIdParam);
 
         // 파라미터 디버깅
-        log.info("🔍 파라미터 디버깅:");
+        log.info("파라미터 디버깅:");
         log.info("  - classIdParam: '{}'", classIdParam);
         log.info("  - meetingIdParam: '{}'", meetingIdParam);
         log.info(
@@ -60,7 +60,7 @@ public class MeetingSummaryController {
             try {
                 meetingId = Long.parseLong(meetingIdParam.trim());
             } catch (NumberFormatException e) {
-                log.warn("❌ meeting_id 파싱 실패: {}", meetingIdParam);
+                log.warn("meeting_id 파싱 실패: {}", meetingIdParam);
             }
         }
 
@@ -68,7 +68,7 @@ public class MeetingSummaryController {
         boolean hasMdFile = summaryMd != null && summaryMd.getOriginalFilename() != null;
         boolean hasPdfFile = summaryPdf != null && summaryPdf.getOriginalFilename() != null;
 
-        log.info("📋 파일 검증 결과: hasMdFile={}, hasPdfFile={}", hasMdFile, hasPdfFile);
+        log.info("파일 검증 결과: hasMdFile={}, hasPdfFile={}", hasMdFile, hasPdfFile);
 
         if (!hasMdFile && !hasPdfFile) {
             throw new EduMeetException(ErrorCode.SUMMARY_FILE_REQUIRED);
@@ -80,17 +80,17 @@ public class MeetingSummaryController {
                         "업로드 파일: %s%s",
                         hasMdFile ? String.format("MD(%d bytes) ", summaryMd.getSize()) : "",
                         hasPdfFile ? String.format("PDF(%d bytes)", summaryPdf.getSize()) : "");
-        log.info("📁 {}", fileInfo);
+        log.info("{}", fileInfo);
 
         log.info(
-                "🔍 서비스 호출 전 - meetingSummaryService: {}",
+                "서비스 호출 전 - meetingSummaryService: {}",
                 meetingSummaryService != null ? "OK" : "NULL");
 
         // 요약본 업로드 처리
         Map<String, String> uploadResult =
                 meetingSummaryService.uploadSummaryFiles(classId, meetingId, summaryMd, summaryPdf);
 
-        log.info("✅ 서비스 호출 완료 - uploadResult: {}", uploadResult);
+        log.info("서비스 호출 완료 - uploadResult: {}", uploadResult);
 
         response.put("success", true);
         response.put("message", "파일 업로드 및 DB 업데이트 완료");
@@ -112,7 +112,7 @@ public class MeetingSummaryController {
                         ? "PDF"
                         : "MD");
 
-        log.info("✅ 요약본 업로드 성공 - classId: {}, 결과: {}", classId, uploadResult);
+        log.info("요약본 업로드 성공 - classId: {}, 결과: {}", classId, uploadResult);
 
         return ResponseEntity.ok(response);
     }
@@ -120,7 +120,7 @@ public class MeetingSummaryController {
     @GetMapping("/summary/{classId}")
     public ResponseEntity<Map<String, Object>> getSummary(@PathVariable("classId") Long classId) {
 
-        log.info("📖 요약본 조회 요청 - classId: {}", classId);
+        log.info("요약본 조회 요청 - classId: {}", classId);
 
         Map<String, Object> response = new HashMap<>();
 
