@@ -87,8 +87,8 @@ class MemberTokenTests {
         assertThat(jwtService.getMemberIdFromToken(accessToken)).isEqualTo(memberId);
         assertThat(refreshTokenRepository.findByMemberId(memberId))
                 .get()
-                .extracting(RefreshToken::getToken)
-                .isEqualTo(refreshToken);
+                .extracting(RefreshToken::getTokenHash)
+                .isEqualTo(RefreshToken.hash(refreshToken));
     }
 
     @Test
@@ -216,8 +216,8 @@ class MemberTokenTests {
 
         assertThat(refreshTokenRepository.findByMemberId(memberId))
                 .get()
-                .extracting(RefreshToken::getToken)
-                .isEqualTo(tokens.get("refreshToken").asText());
+                .extracting(RefreshToken::getTokenHash)
+                .isEqualTo(RefreshToken.hash(tokens.get("refreshToken").asText()));
     }
 
     @Test
@@ -235,7 +235,7 @@ class MemberTokenTests {
     void refreshWithUntypedTokenTest() throws Exception {
         String token = untypedToken();
         refreshTokenRepository.save(
-                RefreshToken.create(memberId, token, LocalDateTime.now().plusHours(1)));
+                RefreshToken.create(memberId, token, "family", LocalDateTime.now().plusHours(1)));
 
         mockMvc.perform(
                         post("/api/v1/members/refresh")
