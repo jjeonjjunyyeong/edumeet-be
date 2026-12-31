@@ -3,6 +3,8 @@ package com.edu.edumeet.board.application;
 import com.edu.edumeet.board.domain.BoardCategory;
 import com.edu.edumeet.board.presentation.BoardCategoryService;
 import com.edu.edumeet.board.presentation.dto.BoardCategoryDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -43,7 +45,7 @@ public class BoardCategoryServiceImpl implements BoardCategoryService {
     public BoardCategoryDTO readOne(Long id) {
         Optional<BoardCategory> result = boardCategoryRepository.findById(id);
         BoardCategory category =
-                result.orElseThrow(() -> new IllegalArgumentException("카테고리를 찾을 수 없습니다: " + id));
+                result.orElseThrow(() -> new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND));
         return domainToDto(category);
     }
 
@@ -56,10 +58,7 @@ public class BoardCategoryServiceImpl implements BoardCategoryService {
     public void modify(BoardCategoryDTO categoryDTO) {
         Optional<BoardCategory> result = boardCategoryRepository.findById(categoryDTO.getId());
         BoardCategory category =
-                result.orElseThrow(
-                        () ->
-                                new IllegalArgumentException(
-                                        "카테고리를 찾을 수 없습니다: " + categoryDTO.getId()));
+                result.orElseThrow(() -> new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND));
 
         // 카테고리 이름 변경
         if (!category.getCategoryName().equals(categoryDTO.getCategoryName())) {
@@ -108,7 +107,7 @@ public class BoardCategoryServiceImpl implements BoardCategoryService {
         // 하위 카테고리가 있는지 확인
         List<BoardCategory> subCategories = boardCategoryRepository.findByParentId(id);
         if (!subCategories.isEmpty()) {
-            throw new IllegalStateException("하위 카테고리가 있는 카테고리는 삭제할 수 없습니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_HAS_CHILDREN);
         }
 
         boardCategoryRepository.deleteById(id);
@@ -163,24 +162,24 @@ public class BoardCategoryServiceImpl implements BoardCategoryService {
     public void moveCategory(Long id, Long newParentId) {
         // 자기 자신을 부모로 설정하는 것 방지
         if (id.equals(newParentId)) {
-            throw new IllegalArgumentException("카테고리를 자기 자신의 하위로 이동할 수 없습니다.");
+            throw new EduMeetException(ErrorCode.INVALID_CATEGORY_PARENT);
         }
 
         Optional<BoardCategory> result = boardCategoryRepository.findById(id);
         BoardCategory category =
-                result.orElseThrow(() -> new IllegalArgumentException("카테고리를 찾을 수 없습니다: " + id));
+                result.orElseThrow(() -> new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND));
 
         // 새 부모 카테고리가 존재하는지 확인 (null이면 루트 카테고리로 이동)
         if (newParentId != null) {
             Optional<BoardCategory> parentResult = boardCategoryRepository.findById(newParentId);
             if (parentResult.isEmpty()) {
-                throw new IllegalArgumentException("부모 카테고리를 찾을 수 없습니다: " + newParentId);
+                throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
             }
 
             // 순환 참조 방지 (새 부모가 현재 카테고리의 하위 카테고리인 경우)
             List<BoardCategory> descendants = boardCategoryRepository.findByParentId(id);
             if (descendants.stream().anyMatch(desc -> desc.getId().equals(newParentId))) {
-                throw new IllegalArgumentException("하위 카테고리를 부모 카테고리로 설정할 수 없습니다.");
+                throw new EduMeetException(ErrorCode.INVALID_CATEGORY_PARENT);
             }
         }
 
@@ -199,7 +198,7 @@ public class BoardCategoryServiceImpl implements BoardCategoryService {
     public void setActive(Long id, boolean isActive) {
         Optional<BoardCategory> result = boardCategoryRepository.findById(id);
         BoardCategory category =
-                result.orElseThrow(() -> new IllegalArgumentException("카테고리를 찾을 수 없습니다: " + id));
+                result.orElseThrow(() -> new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND));
 
         if (category.isActive() != isActive) {
             if (!isActive) {
@@ -237,7 +236,7 @@ public class BoardCategoryServiceImpl implements BoardCategoryService {
     public void changeRecommendThreshold(Long id, int threshold) {
         Optional<BoardCategory> result = boardCategoryRepository.findById(id);
         BoardCategory category =
-                result.orElseThrow(() -> new IllegalArgumentException("카테고리를 찾을 수 없습니다: " + id));
+                result.orElseThrow(() -> new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND));
 
         if (category.getRecommendThreshold() != threshold) {
             BoardCategory updatedCategory = category.changeRecommendThreshold(threshold);

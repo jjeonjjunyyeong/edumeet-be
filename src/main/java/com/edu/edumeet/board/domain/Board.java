@@ -2,6 +2,8 @@ package com.edu.edumeet.board.domain;
 
 import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -87,10 +89,7 @@ public class Board {
 
         // enum의 전환 규칙 검증
         if (!this.boardType.canTransitionTo(newBoardType)) {
-            throw new IllegalStateException(
-                    String.format(
-                            "%s에서 %s로 전환할 수 없습니다.",
-                            this.boardType.getDescription(), newBoardType.getDescription()));
+            throw new EduMeetException(ErrorCode.INVALID_BOARD_TYPE_CHANGE);
         }
 
         // 공지사항으로 전환 시 추가 검증

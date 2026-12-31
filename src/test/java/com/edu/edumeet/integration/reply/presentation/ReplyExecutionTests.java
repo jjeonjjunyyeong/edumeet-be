@@ -1,12 +1,15 @@
 package com.edu.edumeet.reply.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.infrastructure.BoardJpaEntity;
 import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaRepository;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import java.util.List;
@@ -132,8 +135,9 @@ public class ReplyExecutionTests {
         replyService.remove(testReplyId);
 
         // then - 결과 검증
-        ReplyDTO deletedReply = replyService.read(testReplyId);
-        assertThat(deletedReply).isNull();
+        assertThatThrownBy(() -> replyService.read(testReplyId))
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
 
         log.info("댓글 삭제 성공: ID={}", testReplyId);
     }
@@ -335,8 +339,12 @@ public class ReplyExecutionTests {
         replyService.remove(rootReplyId);
 
         // then - 결과 검증
-        assertThat(replyService.read(rootReplyId)).isNull();
-        assertThat(replyService.read(childReplyId)).isNull();
+        assertThatThrownBy(() -> replyService.read(rootReplyId))
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
+        assertThatThrownBy(() -> replyService.read(childReplyId))
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
 
         log.info("계층형 삭제 검증 완료: 부모 댓글 삭제 시 자식 댓글도 함께 삭제됨");
     }

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.infrastructure.BoardJpaEntity;
 import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaRepository;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import lombok.extern.log4j.Log4j2;
@@ -14,7 +16,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,8 +81,8 @@ public class ReplyEdgeTests {
 
         // when & then - 실제로 발생하는 예외 타입으로 검증
         assertThatThrownBy(() -> replyService.register(replyDTO))
-                .isInstanceOf(IllegalArgumentException.class) // ← 변경
-                .hasMessageContaining("댓글 내용은 255자를 초과할 수 없습니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
 
         log.info("긴 내용 댓글 등록 제한 확인: 시도된 길이={}", longText.length());
     }
@@ -99,8 +100,8 @@ public class ReplyEdgeTests {
 
         // when & then - 실제로 발생하는 예외 타입으로 검증
         assertThatThrownBy(() -> replyService.register(replyDTO))
-                .isInstanceOf(IllegalArgumentException.class) // ← 변경
-                .hasMessageContaining("댓글 내용은 비어있을 수 없습니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
 
         log.info("내용 없는 댓글 등록 제한 확인");
     }
@@ -112,8 +113,9 @@ public class ReplyEdgeTests {
         Long nonExistentId = 99999L;
 
         // when & then - 테스트 실행 및 결과 검증
-        ReplyDTO nonExistentReply = replyService.read(nonExistentId);
-        assertThat(nonExistentReply).isNull();
+        assertThatThrownBy(() -> replyService.read(nonExistentId))
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
 
         log.info("존재하지 않는 댓글 조회 실패 확인: ID={}", nonExistentId);
     }
@@ -133,8 +135,8 @@ public class ReplyEdgeTests {
 
         // when & then - 예외가 발생해야 테스트 성공
         assertThatThrownBy(() -> replyService.register(replyDTO))
-                .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("foreign key constraint fails");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOARD_NOT_FOUND);
 
         log.info("존재하지 않는 게시글에 댓글 등록 제한 확인: 게시글 ID={}", nonExistentBoardId);
     }
@@ -156,8 +158,8 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 존재하지 않는 부모 댓글에 대댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(childReply))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("부모 댓글이 존재하지 않습니다: " + nonExistentParentId);
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
 
         log.info("존재하지 않는 부모 댓글에 대댓글 등록 실패 확인: 부모 댓글 ID={}", nonExistentParentId);
     }
@@ -201,8 +203,8 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 다른 게시글의 댓글에 대댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(crossBoardChildReply))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("다른 게시글에 달려있는 댓글에 대댓글은 못답니다.");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
 
         log.info(
                 "다른 게시글의 댓글에 대댓글 등록 실패 확인: 게시글 ID={}, 다른 게시글 ID={}, 다른 게시글 댓글 ID={}",
@@ -230,8 +232,8 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 삭제된 댓글에 대댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(childToDeletedParent))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("부모 댓글이 존재하지 않습니다: " + testReplyId);
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_NOT_FOUND);
 
         log.info("삭제된 댓글에 대댓글 등록 실패 확인: 삭제된 댓글 ID={}", testReplyId);
     }
@@ -271,8 +273,8 @@ public class ReplyEdgeTests {
         // when & then - 테스트 실행 및 결과 검증
         // 3계층 댓글 등록 시 예외가 발생해야 함
         assertThatThrownBy(() -> replyService.register(grandchildReply))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("대댓글에는 댓글을 달 수 없습니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REPLY_DEPTH_EXCEEDED);
 
         log.info("3계층 댓글 등록 제한 확인: 최상위 댓글 ID={}, 대댓글 ID={}", rootReplyId, childReplyId);
     }

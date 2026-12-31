@@ -7,6 +7,8 @@ import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.domain.BoardCategory;
 import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.*;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.reply.application.ReplyRepository;
 import com.edu.edumeet.s3.util.S3Uploader;
 import java.util.List;
@@ -64,7 +66,7 @@ public class BoardServiceImpl implements BoardService {
 
         // 서비스 계층에서 예외 처리
         if (savedId == null) {
-            throw new IllegalArgumentException("게시글 저장에 실패했습니다.");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         return savedId;
@@ -77,7 +79,7 @@ public class BoardServiceImpl implements BoardService {
 
         // Board 도메인 객체 저장
         Long savedId = boardRepository.save(board);
-        validateSaveResult(savedId, "게시글 업데이트");
+        validateSaveResult(savedId);
 
         // Attachment 도메인 객체 생성 및 저장
         Attachment attachment =
@@ -103,7 +105,7 @@ public class BoardServiceImpl implements BoardService {
         // 조회수 증가 (불변 객체 패턴 사용)
         Board updatedBoard = board.increaseView();
         Long savedId = boardRepository.save(updatedBoard);
-        validateSaveResult(savedId, "게시글 조회수 업데이트");
+        validateSaveResult(savedId);
 
         return domainToDto(updatedBoard, s3Uploader);
     }
@@ -129,7 +131,7 @@ public class BoardServiceImpl implements BoardService {
 
         // 수정된 게시글 저장
         Long savedId = boardRepository.save(modifiedBoard);
-        validateSaveResult(savedId, "게시글 수정");
+        validateSaveResult(savedId);
 
         // 파일 업로드 처리
         handleFileOperations(boardDTO);
@@ -156,13 +158,13 @@ public class BoardServiceImpl implements BoardService {
 
         // 이미 삭제되지 않은 상태인지 확인
         if (!board.isDeleted()) {
-            throw new IllegalStateException("이미 복원된 게시글입니다: " + id);
+            throw new EduMeetException(ErrorCode.BOARD_NOT_DELETED);
         }
 
         // 게시글 복원
         boolean restored = boardRepository.restoreById(id);
         if (!restored) {
-            throw new IllegalArgumentException("게시글 복원에 실패했습니다: " + id);
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
     }
 
@@ -226,7 +228,7 @@ public class BoardServiceImpl implements BoardService {
 
         Board updatedBoard = board.increaseFavorite(recommendThreshold);
         Long savedId = boardRepository.save(updatedBoard);
-        validateSaveResult(savedId, "좋아요 업데이트");
+        validateSaveResult(savedId);
 
         return updatedBoard.getFavorite();
     }
@@ -239,7 +241,7 @@ public class BoardServiceImpl implements BoardService {
         Board updatedBoard = board.increaseDislike();
 
         Long savedId = boardRepository.save(updatedBoard);
-        validateSaveResult(savedId, "싫어요 업데이트");
+        validateSaveResult(savedId);
 
         return updatedBoard.getDislike();
     }
@@ -248,7 +250,7 @@ public class BoardServiceImpl implements BoardService {
         if (categoryId != null) {
             Optional<BoardCategory> categoryResult = boardCategoryRepository.findById(categoryId);
             if (categoryResult.isEmpty()) {
-                throw new IllegalArgumentException("존재하지 않는 카테고리입니다: " + categoryId);
+                throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
             }
         }
     }
@@ -256,7 +258,7 @@ public class BoardServiceImpl implements BoardService {
     private Board findBoardByIdOrThrow(Long id) {
         Optional<Board> result = boardRepository.findById(id);
         if (result.isEmpty()) {
-            throw new IllegalArgumentException("게시글을 찾을 수 없습니다: " + id);
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
         return result.get();
     }
@@ -264,14 +266,14 @@ public class BoardServiceImpl implements BoardService {
     private Board findBoardByIdIncludeDeletedOrThrow(Long id) {
         Optional<Board> result = boardRepository.findByIdIncludeDeleted(id);
         if (result.isEmpty()) {
-            throw new IllegalArgumentException("게시글을 찾을 수 없습니다: " + id);
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
         return result.get();
     }
 
-    private void validateSaveResult(Long savedId, String operation) {
+    private void validateSaveResult(Long savedId) {
         if (savedId == null) {
-            throw new IllegalArgumentException(operation + "에 실패했습니다");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
     }
 
@@ -323,11 +325,11 @@ public class BoardServiceImpl implements BoardService {
 
     private void validateBoardData(BoardDTO boardDTO) {
         if (boardDTO.getTitle() == null || boardDTO.getTitle().isEmpty()) {
-            throw new IllegalArgumentException("제목은 필수입니다");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         if (boardDTO.getTitle().length() > 50) {
-            throw new IllegalArgumentException("제목이 50자를 초과합니다");
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
     }
 }

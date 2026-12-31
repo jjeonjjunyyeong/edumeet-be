@@ -2,6 +2,8 @@ package com.edu.edumeet.board.presentation;
 
 import com.edu.edumeet.attachment.presentation.AttachmentService;
 import com.edu.edumeet.board.presentation.dto.*;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -172,7 +174,7 @@ public class BoardController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 게시글 클래스 ID: {}",
                     classId,
                     boardDTO.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 게시글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         return ResponseEntity.ok(boardDTO);
@@ -211,7 +213,7 @@ public class BoardController {
                     "권한 없는 수정 시도 - 요청 클래스 ID: {}, 실제 게시글 클래스 ID: {}",
                     classId,
                     existingBoard.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 게시글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         // 경로 변수의 값으로 ID 설정
@@ -249,7 +251,7 @@ public class BoardController {
                     "권한 없는 삭제 시도 - 요청 클래스 ID: {}, 실제 게시글 클래스 ID: {}",
                     classId,
                     boardDTO.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 게시글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         // 논리적 삭제 (물리적 파일 삭제는 하지 않음)
@@ -271,7 +273,7 @@ public class BoardController {
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "복원 성공"),
         @ApiResponse(responseCode = "404", description = "게시글을 찾을 수 없음"),
-        @ApiResponse(responseCode = "400", description = "이미 복원된 게시글"),
+        @ApiResponse(responseCode = "409", description = "삭제된 게시글이 아님"),
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PatchMapping("/{id}/restore")
@@ -282,24 +284,13 @@ public class BoardController {
 
         log.info("게시글 복원 -> 클래스 ID: {}, 게시글 ID: {}", classId, id);
 
-        try {
-            // 게시글 복원
-            boardService.restore(id);
+        boardService.restore(id);
 
-            Map<String, String> result = new HashMap<>();
-            result.put("result", "success");
-            result.put("message", "게시글이 성공적으로 복원되었습니다.");
+        Map<String, String> result = new HashMap<>();
+        result.put("result", "success");
+        result.put("message", "게시글이 성공적으로 복원되었습니다.");
 
-            return ResponseEntity.ok(result);
-        } catch (IllegalArgumentException e) {
-            // 게시글을 찾을 수 없는 경우
-            log.warn("게시글 복원 실패 - 게시글을 찾을 수 없음: {}", id);
-            throw e;
-        } catch (IllegalStateException e) {
-            // 이미 복원된 게시글인 경우
-            log.warn("게시글 복원 실패 - 이미 복원된 게시글: {}", id);
-            throw e;
-        }
+        return ResponseEntity.ok(result);
     }
 
     // removeFiles를 FileUploadService를 사용하도록 수정
@@ -342,7 +333,7 @@ public class BoardController {
                     "권한 없는 좋아요 추가 시도 - 요청 클래스 ID: {}, 실제 게시글 클래스 ID: {}",
                     classId,
                     boardDTO.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 게시글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         // 좋아요 추가
@@ -377,7 +368,7 @@ public class BoardController {
                     "권한 없는 싫어요 추가 시도 - 요청 클래스 ID: {}, 실제 게시글 클래스 ID: {}",
                     classId,
                     boardDTO.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 게시글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
         // 싫어요 추가

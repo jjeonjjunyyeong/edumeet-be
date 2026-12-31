@@ -13,6 +13,8 @@ import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.BoardDTO;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.util.UUID;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,8 +134,8 @@ public class BoardApplicationExecutionTests {
         // 삭제된 게시글은 조회되지 않거나 다른 방식으로 확인해야 함
         // 여기서는 예외가 발생하는지 확인
         assertThatThrownBy(() -> boardService.readOne(testBoardId))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("게시글을 찾을 수 없습니다: " + testBoardId);
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOARD_NOT_FOUND);
 
         log.info("게시글 삭제 성공: ID={}", testBoardId);
     }

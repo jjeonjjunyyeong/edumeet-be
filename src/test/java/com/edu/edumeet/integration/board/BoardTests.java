@@ -16,6 +16,7 @@ import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.support.TestTokens;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,7 @@ import org.springframework.web.context.WebApplicationContext;
 class BoardTests {
 
     private static final String OWNER_EMAIL = "owner@edumeet.test";
+    private static final long MISSING_ID = Long.MAX_VALUE;
 
     @Autowired private WebApplicationContext webApplicationContext;
 
@@ -258,6 +260,165 @@ class BoardTests {
                                 categoryId))
                 .isFalse();
         assertThat(thresholdOf(categoryId)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("없는 게시글을 조회하거나 복원하면 404")
+    void missingBoardTest() throws Exception {
+        send(get(boardBase + "/" + MISSING_ID))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+        send(patch(boardBase + "/" + MISSING_ID + "/restore"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("다른 클래스의 경로로 게시글을 조회하거나 삭제하면 404이고 글은 남는다")
+    void boardOfOtherClassTest() throws Exception {
+        Long boardId = createBoard();
+        String otherBase = "/api/v1/class/" + createOtherClass() + "/boards";
+
+        send(get(otherBase + "/" + boardId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+        send(delete(otherBase + "/" + boardId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+
+        send(get(boardBase + "/" + boardId)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("삭제되지 않은 게시글을 복원하면 409")
+    void restoreNotDeletedTest() throws Exception {
+        Long boardId = createBoard();
+
+        send(patch(boardBase + "/" + boardId + "/restore"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_DELETED"));
+    }
+
+    @Test
+    @DisplayName("공지를 추천 게시글로 바꾸면 409")
+    void noticeToRecommendedTest() throws Exception {
+        Map<String, Object> notice =
+                Map.of(
+                        "title",
+                        "공지",
+                        "content",
+                        "내용",
+                        "writer",
+                        OWNER_EMAIL,
+                        "boardType",
+                        "NOTICE");
+        Long boardId = readId(send(post(boardBase), notice), "id");
+        Map<String, Object> recommended = new HashMap<>(notice);
+        recommended.put("boardType", "RECOMMENDED");
+
+        send(put(boardBase + "/" + boardId), recommended)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_BOARD_TYPE_CHANGE"));
+    }
+
+    @Test
+    @DisplayName("없는 카테고리를 조회하거나 그 카테고리에 글을 쓰면 404")
+    void missingCategoryTest() throws Exception {
+        send(get(categoryBase + "/" + MISSING_ID))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+        send(
+                        post(boardBase),
+                        Map.of(
+                                "title",
+                                "첫 글",
+                                "content",
+                                "내용",
+                                "writer",
+                                OWNER_EMAIL,
+                                "categoryId",
+                                MISSING_ID))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("다른 클래스의 경로로 카테고리를 조회하면 404")
+    void categoryOfOtherClassTest() throws Exception {
+        Long categoryId = createCategory();
+        String otherBase = "/api/classes/" + createOtherClass() + "/categories";
+
+        send(get(otherBase + "/" + categoryId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("카테고리를 자기 자신이나 하위 카테고리 아래로 옮기면 400")
+    void moveUnderDescendantTest() throws Exception {
+        Long parentId = createCategory();
+        Long childId = createChildCategory(parentId);
+
+        for (Long newParentId : List.of(parentId, childId)) {
+            send(patch(categoryBase + "/" + parentId + "/move")
+                            .param("newParentId", String.valueOf(newParentId)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_CATEGORY_PARENT"));
+        }
+    }
+
+    @Test
+    @DisplayName("추천 기준값을 음수로 바꾸면 400이고 기준값은 그대로다")
+    void negativeThresholdTest() throws Exception {
+        Long categoryId = createCategory();
+        int threshold = thresholdOf(categoryId);
+
+        send(patch(categoryBase + "/" + categoryId + "/threshold").param("threshold", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        assertThat(thresholdOf(categoryId)).isEqualTo(threshold);
+    }
+
+    @Test
+    @DisplayName("하위 카테고리가 있는 카테고리를 삭제하면 409이고 카테고리는 남는다")
+    void deleteCategoryWithChildrenTest() throws Exception {
+        Long parentId = createCategory();
+        createChildCategory(parentId);
+
+        send(delete(categoryBase + "/" + parentId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CATEGORY_HAS_CHILDREN"));
+
+        send(get(categoryBase + "/" + parentId)).andExpect(status().isOk());
+    }
+
+    private Long createOtherClass() throws Exception {
+        send(
+                post("/api/v1/classroom"),
+                Map.of("title", "다른 반", "description", "설명", "limit", 30, "tags", List.of()));
+        Long ownerId = memberRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId();
+        return classRepository.findAllByMemberIdAndIsDeletedFalse(ownerId).stream()
+                .filter(classRoom -> classRoom.getTitle().equals("다른 반"))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+    }
+
+    private Long createChildCategory(Long parentId) throws Exception {
+        return readId(
+                send(
+                        post(categoryBase),
+                        Map.of(
+                                "categoryName",
+                                "하위",
+                                "createdBy",
+                                OWNER_EMAIL,
+                                "active",
+                                true,
+                                "parentId",
+                                parentId)),
+                "id");
     }
 
     private Long createBoard() throws Exception {

@@ -9,6 +9,8 @@ import com.edu.edumeet.board.application.BoardCategoryRepository;
 import com.edu.edumeet.board.application.BoardCategoryServiceImpl;
 import com.edu.edumeet.board.domain.BoardCategory;
 import com.edu.edumeet.board.presentation.dto.BoardCategoryDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -132,8 +134,8 @@ class BoardCategoryServiceImplTest {
 
         // when & then
         assertThatThrownBy(() -> boardCategoryService.readOne(999L))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("카테고리를 찾을 수 없습니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
     }
 
     @Test
@@ -185,8 +187,8 @@ class BoardCategoryServiceImplTest {
 
         // when & then
         assertThatThrownBy(() -> boardCategoryService.remove(1L))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("하위 카테고리가 있는 카테고리는 삭제할 수 없습니다");
+                .isInstanceOf(EduMeetException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_HAS_CHILDREN);
     }
 
     @Test

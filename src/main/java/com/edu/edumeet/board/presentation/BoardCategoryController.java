@@ -1,6 +1,8 @@
 package com.edu.edumeet.board.presentation;
 
 import com.edu.edumeet.board.presentation.dto.BoardCategoryDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -129,7 +131,7 @@ public class BoardCategoryController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 카테고리 클래스 ID: {}",
                     classId,
                     categoryDTO.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         return ResponseEntity.ok(categoryDTO);
@@ -220,7 +222,7 @@ public class BoardCategoryController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 카테고리 클래스 ID: {}",
                     classId,
                     existingCategory.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         boardCategoryService.modify(categoryDTO);
@@ -243,6 +245,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "204", description = "삭제 성공"),
         @ApiResponse(responseCode = "400", description = "잘못된 요청"),
         @ApiResponse(responseCode = "404", description = "카테고리를 찾을 수 없음"),
+        @ApiResponse(responseCode = "409", description = "하위 카테고리가 있음"),
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @DeleteMapping("/{id}")
@@ -260,7 +263,7 @@ public class BoardCategoryController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 카테고리 클래스 ID: {}",
                     classId,
                     existingCategory.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         boardCategoryService.remove(id);
@@ -301,7 +304,7 @@ public class BoardCategoryController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 카테고리 클래스 ID: {}",
                     classId,
                     existingCategory.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         // 새 부모 카테고리가 있는 경우 클래스 ID 검증
@@ -312,7 +315,7 @@ public class BoardCategoryController {
                         "권한 없는 접근 시도 - 요청 클래스 ID: {}, 새 부모 카테고리 클래스 ID: {}",
                         classId,
                         newParentCategory.getClassId());
-                throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+                throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
             }
         }
 
@@ -355,7 +358,7 @@ public class BoardCategoryController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 카테고리 클래스 ID: {}",
                     classId,
                     existingCategory.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         boardCategoryService.setActive(id, isActive);
@@ -397,7 +400,7 @@ public class BoardCategoryController {
                     "권한 없는 접근 시도 - 요청 클래스 ID: {}, 실제 카테고리 클래스 ID: {}",
                     classId,
                     existingCategory.getClassId());
-            throw new IllegalArgumentException("해당 클래스의 카테고리가 아닙니다.");
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         boardCategoryService.changeRecommendThreshold(id, threshold);

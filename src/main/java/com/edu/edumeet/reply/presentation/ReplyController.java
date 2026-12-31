@@ -2,6 +2,8 @@ package com.edu.edumeet.reply.presentation;
 
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -59,10 +61,6 @@ public class ReplyController {
         if (replyDTO.getParentReplyId() != null) {
             // 부모 댓글이 존재하는지 확인
             ReplyDTO parentReply = replyService.read(replyDTO.getParentReplyId());
-            if (parentReply == null) {
-                throw new IllegalArgumentException(
-                        "부모 댓글이 존재하지 않습니다: " + replyDTO.getParentReplyId());
-            }
 
             // 부모 댓글이 해당 게시글에 속하는지 확인
             if (!boardId.equals(parentReply.getBoardId())) {
@@ -70,12 +68,12 @@ public class ReplyController {
                         "잘못된 부모 댓글 - 요청 게시글 ID: {}, 부모 댓글 게시글 ID: {}",
                         boardId,
                         parentReply.getBoardId());
-                throw new IllegalArgumentException("해당 게시글의 댓글이 아닙니다.");
+                throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
             }
 
             // 부모 댓글이 이미 대댓글인 경우 (최대 1계층까지만 허용)
             if (parentReply.isChildReply()) {
-                throw new IllegalArgumentException("대댓글에는 댓글을 달 수 없습니다. 최대 1계층까지만 허용됩니다.");
+                throw new EduMeetException(ErrorCode.REPLY_DEPTH_EXCEEDED);
             }
 
             log.info("대댓글 등록 - 부모 댓글 ID: {}", replyDTO.getParentReplyId());
@@ -130,9 +128,6 @@ public class ReplyController {
 
         // 부모 댓글이 존재하는지 확인
         ReplyDTO parentReply = replyService.read(parentId);
-        if (parentReply == null) {
-            throw new IllegalArgumentException("부모 댓글이 존재하지 않습니다: " + parentId);
-        }
 
         // 부모 댓글이 해당 게시글에 속하는지 확인
         if (!boardId.equals(parentReply.getBoardId())) {
@@ -140,12 +135,12 @@ public class ReplyController {
                     "잘못된 부모 댓글 - 요청 게시글 ID: {}, 부모 댓글 게시글 ID: {}",
                     boardId,
                     parentReply.getBoardId());
-            throw new IllegalArgumentException("해당 게시글의 댓글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         // 부모 댓글이 이미 대댓글인 경우 (최대 1계층까지만 허용)
         if (parentReply.isChildReply()) {
-            throw new IllegalArgumentException("대댓글에는 댓글을 달 수 없습니다. 최대 1계층까지만 허용됩니다.");
+            throw new EduMeetException(ErrorCode.REPLY_DEPTH_EXCEEDED);
         }
 
         Long reply_id = replyService.register(replyDTO);
@@ -184,7 +179,7 @@ public class ReplyController {
                     "권한 없는 접근 시도 - 요청 게시글 ID: {}, 실제 댓글 게시글 ID: {}",
                     boardId,
                     replyDTO.getBoardId());
-            throw new IllegalArgumentException("해당 게시글의 댓글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         return ResponseEntity.ok(replyDTO);
@@ -232,7 +227,7 @@ public class ReplyController {
                     "권한 없는 수정 시도 - 요청 게시글 ID: {}, 실제 댓글 게시글 ID: {}",
                     boardId,
                     existingReply.getBoardId());
-            throw new IllegalArgumentException("해당 게시글의 댓글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         // 경로 변수의 값으로 ID 설정
@@ -274,7 +269,7 @@ public class ReplyController {
                     "권한 없는 삭제 시도 - 요청 게시글 ID: {}, 실제 댓글 게시글 ID: {}",
                     boardId,
                     existingReply.getBoardId());
-            throw new IllegalArgumentException("해당 게시글의 댓글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         replyService.remove(replyId);
@@ -367,7 +362,7 @@ public class ReplyController {
                     "권한 없는 접근 시도 - 요청 게시글 ID: {}, 실제 부모 댓글 게시글 ID: {}",
                     boardId,
                     parentReply.getBoardId());
-            throw new IllegalArgumentException("해당 게시글의 댓글이 아닙니다.");
+            throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
         List<ReplyDTO> childReplies = replyService.getChildReplies(parentId);

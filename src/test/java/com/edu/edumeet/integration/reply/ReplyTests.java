@@ -135,38 +135,40 @@ class ReplyTests {
     }
 
     @Test
-    @Disabled("#51 없는 댓글을 조회하면 본문이 빈 200이 나간다")
     @DisplayName("없는 댓글을 조회하면 404")
     void readMissingTest() throws Exception {
-        send(get(replyBase + "/" + MISSING_ID)).andExpect(status().isNotFound());
+        send(get(replyBase + "/" + MISSING_ID))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REPLY_NOT_FOUND"));
     }
 
     @Test
-    @Disabled("#51 없는 댓글을 수정하면 본문이 빈 200이 나간다")
     @DisplayName("없는 댓글을 수정하면 404")
     void modifyMissingTest() throws Exception {
         send(
                         put(replyBase + "/" + MISSING_ID),
                         Map.of("boardId", boardId, "replyText", "고친 댓글", "replayer", OWNER_EMAIL))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REPLY_NOT_FOUND"));
     }
 
     @Test
-    @Disabled("#51 없는 댓글을 삭제하면 본문이 빈 200이 나간다")
     @DisplayName("없는 댓글을 삭제하면 404")
     void removeMissingTest() throws Exception {
-        send(delete(replyBase + "/" + MISSING_ID)).andExpect(status().isNotFound());
+        send(delete(replyBase + "/" + MISSING_ID))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REPLY_NOT_FOUND"));
     }
 
     @Test
-    @Disabled("#51 없는 댓글의 대댓글을 조회하면 본문이 빈 200이 나간다")
     @DisplayName("없는 댓글의 대댓글을 조회하면 404")
     void childrenOfMissingTest() throws Exception {
-        send(get(replyBase + "/" + MISSING_ID + "/children")).andExpect(status().isNotFound());
+        send(get(replyBase + "/" + MISSING_ID + "/children"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REPLY_NOT_FOUND"));
     }
 
     @Test
-    @Disabled("#52 없는 게시글에 댓글을 달면 FK 위반이 400으로 나간다")
     @DisplayName("없는 게시글에 댓글을 달면 404")
     void createOnMissingBoardTest() throws Exception {
         entityManager.flush();
@@ -185,7 +187,44 @@ class ReplyTests {
                                                         "댓글",
                                                         "replayer",
                                                         OWNER_EMAIL))))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("삭제된 게시글에 댓글을 달면 404")
+    void createOnDeletedBoardTest() throws Exception {
+        send(delete(boardBase + "/" + boardId));
+
+        send(
+                        post(replyBase),
+                        Map.of("boardId", boardId, "replyText", "댓글", "replayer", OWNER_EMAIL))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("없는 댓글에 대댓글을 달면 404")
+    void createChildOfMissingTest() throws Exception {
+        createChild(MISSING_ID)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REPLY_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("대댓글에 댓글을 달면 400")
+    void createGrandchildTest() throws Exception {
+        Long childId = readLong(createChild(createReply()), "reply_id");
+
+        createChild(childId)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REPLY_DEPTH_EXCEEDED"));
+    }
+
+    private ResultActions createChild(Long parentId) throws Exception {
+        return send(
+                post(replyBase + "/" + parentId + "/reply"),
+                Map.of("boardId", boardId, "replyText", "대댓글", "replayer", OWNER_EMAIL));
     }
 
     private Long createReply() throws Exception {
