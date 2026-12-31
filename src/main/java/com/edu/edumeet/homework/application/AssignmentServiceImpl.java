@@ -4,6 +4,8 @@ import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
 import com.edu.edumeet.classroom.domain.ClassMember;
 import com.edu.edumeet.classroom.repository.ClassMemberRepository;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.homework.domain.Assignment;
 import com.edu.edumeet.homework.domain.StudentSubmissionStatus;
 import com.edu.edumeet.homework.domain.Submission;
@@ -56,7 +58,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         Assignment assignment =
                 assignmentRepository
                         .findById(id)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 과제를 찾을 수 없습니다: " + id));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 
         return domainToDto(assignment, attachmentAdapter);
     }
@@ -149,10 +151,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         Assignment assignment =
                 assignmentRepository
                         .findById(assignmentId)
-                        .orElseThrow(
-                                () ->
-                                        new IllegalArgumentException(
-                                                "해당 과제를 찾을 수 없습니다: " + assignmentId));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 
         Assignment assignmentWithFile = assignment.addAttachmentFile(attachment);
         assignmentRepository.save(assignmentWithFile);
@@ -167,7 +166,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         Assignment assignment =
                 assignmentRepository
                         .findByIdWithAttachmentFiles(id)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 과제를 찾을 수 없습니다: " + id));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 
         return domainToDto(assignment, attachmentAdapter);
     }
@@ -179,7 +178,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         Assignment assignment =
                 assignmentRepository
                         .findByIdWithSubmissionStatuses(id)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 과제를 찾을 수 없습니다: " + id));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 
         return domainToDto(assignment, attachmentAdapter);
     }
@@ -192,7 +191,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         Assignment assignment =
                 assignmentRepository
                         .findByIdWithAllDetails(id)
-                        .orElseThrow(() -> new IllegalArgumentException("해당 과제를 찾을 수 없습니다: " + id));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 
         // 해당 과제의 모든 제출물 조회 (제출 파일 포함)
         List<Submission> submissions =
@@ -267,9 +266,11 @@ public class AssignmentServiceImpl implements AssignmentService {
     public void restoreAssignment(Long id) {
         log.info("과제 복원 시작: ID={}", id);
 
-        boolean restored = assignmentRepository.restoreById(id);
-        if (!restored) {
-            throw new IllegalArgumentException("복원할 수 없는 과제입니다: " + id);
+        assignmentRepository
+                .findByIdIncludeDeleted(id)
+                .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
+        if (!assignmentRepository.restoreById(id)) {
+            throw new EduMeetException(ErrorCode.ASSIGNMENT_NOT_DELETED);
         }
 
         log.info("과제 복원 완료: ID={}", id);
