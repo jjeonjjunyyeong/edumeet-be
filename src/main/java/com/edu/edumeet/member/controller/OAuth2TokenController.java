@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OAuth2TokenController {
 
     public OAuth2TokenController() {
-        log.info("🔥 OAuth2TokenController 로딩됨!");
+        log.info("OAuth2TokenController 로딩됨!");
     }
 
     @GetMapping("/token")
@@ -61,7 +61,7 @@ public class OAuth2TokenController {
             response.put("userEmail", userEmail);
             response.put("userNickname", userNickname);
 
-            log.info("✅ OAuth2 토큰 조회 완료 및 세션 정리됨");
+            log.info("OAuth2 토큰 조회 완료 및 세션 정리됨");
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {

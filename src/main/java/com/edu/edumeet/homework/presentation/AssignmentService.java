@@ -65,7 +65,7 @@ public interface AssignmentService {
                 .attachmentFiles(
                         dto.getAttachmentFiles() != null
                                 ? attachmentAdapter.fromFileUploadDTOList(dto.getAttachmentFiles())
-                                : // ✅ 어댑터 사용
+                                : // 어댑터 사용
                                 new ArrayList<>())
                 .build();
     }

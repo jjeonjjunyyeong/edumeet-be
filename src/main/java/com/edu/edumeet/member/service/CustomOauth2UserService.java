@@ -46,7 +46,7 @@ public class CustomOauth2UserService extends DefaultOAuth2UserService {
         String email = oAuth2UserInfo.getEmail(); // 카카오에서 제공하는 실제 이메일
         String nickname = oAuth2UserInfo.getName();
 
-        // 🔥 이메일 유효성 검증
+        // 이메일 유효성 검증
         if (email == null || email.trim().isEmpty()) {
             log.error(
                     "OAuth2 제공자로부터 이메일을 받지 못했습니다. provider: {}, providerId: {}",
@@ -63,19 +63,19 @@ public class CustomOauth2UserService extends DefaultOAuth2UserService {
                 email,
                 nickname);
 
-        // 🔥 변경된 부분: 실제 이메일로 사용자 조회
+        // 변경된 부분: 실제 이메일로 사용자 조회
         Member member =
                 memberRepository
                         .findByEmail(email)
                         .map(
                                 existingMember -> {
                                     log.info(
-                                            "✅ 기존 사용자 로그인 (이메일 기준): email={}, memberId={}, nickname={}",
+                                            "기존 사용자 로그인 (이메일 기준): email={}, memberId={}, nickname={}",
                                             email,
                                             existingMember.getId(),
                                             existingMember.getNickname());
 
-                                    // 🔥 기존 사용자의 OAuth2 정보 업데이트 (provider, providerId가 없는 경우)
+                                    // 기존 사용자의 OAuth2 정보 업데이트 (provider, providerId가 없는 경우)
                                     if (existingMember.getProvider() == null
                                             || existingMember.getProviderId() == null) {
                                         log.info("기존 일반 회원의 OAuth2 정보 업데이트: email={}", email);
@@ -97,13 +97,13 @@ public class CustomOauth2UserService extends DefaultOAuth2UserService {
                                 })
                         .orElseGet(
                                 () -> {
-                                    // 🔥 providerId로 중복 체크 (같은 카카오 계정이 다른 이메일로 가입한 경우 방지)
+                                    // providerId로 중복 체크 (같은 카카오 계정이 다른 이메일로 가입한 경우 방지)
                                     return memberRepository
                                             .findByProviderAndProviderId(provider, providerId)
                                             .map(
                                                     existingMember -> {
                                                         log.warn(
-                                                                "⚠️ 동일한 providerId로 가입된 사용자가 다른 이메일을 사용합니다. "
+                                                                "동일한 providerId로 가입된 사용자가 다른 이메일을 사용합니다. "
                                                                         + "기존 이메일: {}, 새 이메일: {}",
                                                                 existingMember.getEmail(),
                                                                 email);
@@ -126,7 +126,7 @@ public class CustomOauth2UserService extends DefaultOAuth2UserService {
                                                         try {
                                                             Member newMember =
                                                                     Member.builder()
-                                                                            .email(email) // 🔥 실제
+                                                                            .email(email) // 실제
                                                                             // 카카오
                                                                             // 이메일 저장
                                                                             .password(
@@ -140,7 +140,7 @@ public class CustomOauth2UserService extends DefaultOAuth2UserService {
                                                                     memberRepository.save(
                                                                             newMember);
                                                             log.info(
-                                                                    "✅ 신규 OAuth2 사용자 저장 성공: memberId={}, email={}",
+                                                                    "신규 OAuth2 사용자 저장 성공: memberId={}, email={}",
                                                                     savedMember.getId(),
                                                                     savedMember.getEmail());
 
@@ -163,7 +163,7 @@ public class CustomOauth2UserService extends DefaultOAuth2UserService {
                                                     });
                                 });
 
-        log.info("✅ OAuth2 사용자 처리 완료: memberId={}, email={}", member.getId(), member.getEmail());
+        log.info("OAuth2 사용자 처리 완료: memberId={}, email={}", member.getId(), member.getEmail());
         log.info("=== OAuth2 로그인 완료 ===");
 
         return new CustomOauth2UserDetails(member, oAuth2User.getAttributes());
