@@ -21,8 +21,13 @@ public class JwtService {
     @Value("${jwt.expiration_time}")
     private long accessTokenExpTime;
 
+    @Value("${jwt.refresh_expiration_time}")
+    private long refreshTokenExpTime;
+
     private static final String MEMBER_ID_CLAIM = "memberId";
-    private static final long REFRESH_TOKEN_MULTIPLIER = 6; // AccessToken의 6배 (7일)
+    private static final String TYPE_CLAIM = "typ";
+    private static final String ACCESS_TYPE = "access";
+    private static final String REFRESH_TYPE = "refresh";
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
@@ -37,17 +42,10 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
-    public String generateToken(UserDetails userDetails) {
-        return generateToken(new HashMap<>(), userDetails);
-    }
-
-    private String generateToken(HashMap<String, Object> extraClaims, UserDetails userDetails) {
-        return buildToken(extraClaims, userDetails, accessTokenExpTime);
-    }
-
     public String generateAccessToken(Long memberId, String email) {
         HashMap<String, Object> claims = new HashMap<>();
         claims.put(MEMBER_ID_CLAIM, memberId);
+        claims.put(TYPE_CLAIM, ACCESS_TYPE);
 
         return Jwts.builder()
                 .setClaims(claims)
@@ -61,8 +59,7 @@ public class JwtService {
     public String generateRefreshToken(Long memberId, String email) {
         HashMap<String, Object> claims = new HashMap<>();
         claims.put(MEMBER_ID_CLAIM, memberId);
-
-        long refreshTokenExpTime = accessTokenExpTime * REFRESH_TOKEN_MULTIPLIER;
+        claims.put(TYPE_CLAIM, REFRESH_TYPE);
 
         return Jwts.builder()
                 .setClaims(claims)
@@ -78,28 +75,7 @@ public class JwtService {
     }
 
     public long getRefreshTokenExpTime() {
-        return accessTokenExpTime * REFRESH_TOKEN_MULTIPLIER;
-    }
-
-    public String generateRefreshToken(UserDetails userDetails) {
-        long refreshTokenExpTime = accessTokenExpTime * REFRESH_TOKEN_MULTIPLIER;
-        return Jwts.builder()
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + refreshTokenExpTime))
-                .signWith(getSignInKey(), SignatureAlgorithm.HS256)
-                .compact();
-    }
-
-    private String buildToken(
-            HashMap<String, Object> extraClaims, UserDetails userDetails, long accessTokenExpTime) {
-        return Jwts.builder()
-                .setClaims(extraClaims)
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + accessTokenExpTime))
-                .signWith(getSignInKey(), SignatureAlgorithm.HS256)
-                .compact();
+        return refreshTokenExpTime;
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
@@ -113,6 +89,18 @@ public class JwtService {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    public boolean isAccessToken(String token) {
+        return ACCESS_TYPE.equals(extractType(token));
+    }
+
+    public boolean isRefreshToken(String token) {
+        return REFRESH_TYPE.equals(extractType(token));
+    }
+
+    private String extractType(String token) {
+        return extractClaim(token, claims -> claims.get(TYPE_CLAIM, String.class));
     }
 
     private boolean isTokenExpired(String token) {

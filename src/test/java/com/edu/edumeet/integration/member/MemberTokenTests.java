@@ -14,12 +14,17 @@ import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.member.repository.RefreshTokenRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -50,6 +55,9 @@ class MemberTokenTests {
     @Autowired private JwtService jwtService;
 
     @Autowired private ObjectMapper objectMapper;
+
+    @Value("${jwt.secret}")
+    private String secret;
 
     private MockMvc mockMvc;
 
@@ -168,7 +176,6 @@ class MemberTokenTests {
     }
 
     @Test
-    @Disabled("#33 refresh 토큰에 종류 구분이 없어 access 토큰처럼 인증된다")
     @DisplayName("refresh 토큰을 Authorization 헤더에 넣으면 401이다")
     void refreshTokenAsAccessTokenTest() throws Exception {
         String refreshToken = login().get("refreshToken").asText();
@@ -177,6 +184,65 @@ class MemberTokenTests {
                         get("/api/classes/{classId}/categories", 1L)
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshToken))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("refresh 토큰으로 내 정보를 조회하면 401이다")
+    void refreshTokenOnMeTest() throws Exception {
+        String refreshToken = login().get("refreshToken").asText();
+
+        mockMvc.perform(
+                        get("/api/v1/members/me")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
+
+    @Test
+    @DisplayName("access 토큰으로 재발급하면 401이고 저장된 refresh 토큰은 그대로다")
+    void refreshWithAccessTokenTest() throws Exception {
+        JsonNode tokens = login();
+
+        mockMvc.perform(
+                        post("/api/v1/members/refresh")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        json(
+                                                Map.of(
+                                                        "refreshToken",
+                                                        tokens.get("accessToken").asText()))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
+
+        assertThat(refreshTokenRepository.findByMemberId(memberId))
+                .get()
+                .extracting(RefreshToken::getToken)
+                .isEqualTo(tokens.get("refreshToken").asText());
+    }
+
+    @Test
+    @DisplayName("종류가 없는 토큰으로 API를 부르면 401이다")
+    void untypedTokenAsAccessTokenTest() throws Exception {
+        mockMvc.perform(
+                        get("/api/classes/{classId}/categories", 1L)
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + untypedToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
+
+    @Test
+    @DisplayName("종류가 없는 토큰은 저장돼 있어도 재발급하면 401이다")
+    void refreshWithUntypedTokenTest() throws Exception {
+        String token = untypedToken();
+        refreshTokenRepository.save(
+                RefreshToken.create(memberId, token, LocalDateTime.now().plusHours(1)));
+
+        mockMvc.perform(
+                        post("/api/v1/members/refresh")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json(Map.of("refreshToken", token))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
     }
 
     @Test
@@ -190,6 +256,15 @@ class MemberTokenTests {
                         get("/api/classes/{classId}/categories", 1L)
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk());
+    }
+
+    private String untypedToken() {
+        return Jwts.builder()
+                .claim("memberId", memberId)
+                .setSubject(EMAIL)
+                .setExpiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret)))
+                .compact();
     }
 
     private JsonNode login() throws Exception {

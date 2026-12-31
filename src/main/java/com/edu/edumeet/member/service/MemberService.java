@@ -110,7 +110,8 @@ public class MemberService {
 
         log.info("토큰 재발급 요청");
 
-        if (!jwtService.isTokenValid(refreshTokenValue)) {
+        if (!jwtService.isTokenValid(refreshTokenValue)
+                || !jwtService.isRefreshToken(refreshTokenValue)) {
             throw new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
 
