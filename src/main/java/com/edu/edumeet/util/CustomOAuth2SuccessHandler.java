@@ -44,9 +44,9 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
             String accessToken = jwtService.generateAccessToken(memberId, email);
             String refreshToken = jwtService.generateRefreshToken(memberId, email);
 
-            log.info("✅ OAuth2 로그인 성공 - 사용자: {}, memberId: {}", email, memberId);
+            log.info("OAuth2 로그인 성공 - 사용자: {}, memberId: {}", email, memberId);
             log.info(
-                    "✅ JWT 토큰 발급 완료 - accessToken 길이: {}, refreshToken 길이: {}",
+                    "JWT 토큰 발급 완료 - accessToken 길이: {}, refreshToken 길이: {}",
                     accessToken.length(),
                     refreshToken.length());
 

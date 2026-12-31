@@ -37,11 +37,11 @@ public class RefreshTokenService {
             log.info("기존 RefreshToken 발견, 업데이트 진행 - memberId: {}", memberId);
             RefreshToken existing = existingToken.get();
             existing.updateToken(refreshToken.getToken(), refreshToken.getExpiration());
-            savedToken = refreshTokenRepository.save(existing); // ✅ JpaRepository의 save(Entity) 사용
+            savedToken = refreshTokenRepository.save(existing); // JpaRepository의 save(Entity) 사용
         } else {
             log.info("새로운 RefreshToken 저장 진행 - memberId: {}", memberId);
             savedToken =
-                    refreshTokenRepository.save(refreshToken); // ✅ JpaRepository의 save(Entity) 사용
+                    refreshTokenRepository.save(refreshToken); // JpaRepository의 save(Entity) 사용
         }
 
         if (savedToken != null) {
@@ -66,7 +66,7 @@ public class RefreshTokenService {
 
         existingToken.updateToken(refreshToken.getToken(), refreshToken.getExpiration());
         RefreshToken updatedToken =
-                refreshTokenRepository.save(existingToken); // ✅ JpaRepository의 save(Entity) 사용
+                refreshTokenRepository.save(existingToken); // JpaRepository의 save(Entity) 사용
 
         log.info("RefreshToken 업데이트 완료 - memberId: {}", memberId);
         return updatedToken;
