@@ -330,7 +330,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#64 /debug/oauth2가 로그인한 요청에 열려 있다")
     @DisplayName("/debug/oauth2는 없다")
     void oauth2DebugTest() throws Exception {
         send(ownerToken, get("/debug/oauth2")).andExpect(status().isNotFound());

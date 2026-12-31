@@ -7,6 +7,7 @@ import com.edu.edumeet.util.CustomOAuth2SuccessHandler;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,6 +17,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.CorsUtils;
@@ -31,6 +33,10 @@ public class SecurityConfig {
     private final CorsConfigurationSource corsConfigurationSource;
     private final CustomOAuth2SuccessHandler customOAuth2SuccessHandler;
     private final CustomOauth2UserService customOauth2UserService;
+    private final OAuth2StateCookieRepository oauth2StateCookieRepository;
+
+    @Value("${front.url2}")
+    private String frontendUrl;
 
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config)
@@ -49,10 +55,15 @@ public class SecurityConfig {
                 .oauth2Login(
                         oauth2 -> {
                             log.info("OAuth2 로그인 설정 적용");
-                            oauth2.userInfoEndpoint(
+                            oauth2.authorizationEndpoint(
+                                            authorization ->
+                                                    authorization.authorizationRequestRepository(
+                                                            oauth2StateCookieRepository))
+                                    .userInfoEndpoint(
                                             userInfo ->
                                                     userInfo.userService(customOauth2UserService))
-                                    .successHandler(customOAuth2SuccessHandler);
+                                    .successHandler(customOAuth2SuccessHandler)
+                                    .failureHandler(oauth2FailureHandler());
                         })
                 .authorizeHttpRequests(
                         authorize ->
@@ -68,7 +79,6 @@ public class SecurityConfig {
                                                 "/login/oauth2/success",
                                                 "/oauth2/authorization/**",
                                                 "/api/v1/oauth2/token",
-                                                "/api/v1/oauth2/status",
                                                 "/login/oauth2/code/**",
                                                 "/swagger-ui/**",
                                                 "/swagger-ui.html",
@@ -83,11 +93,19 @@ public class SecurityConfig {
                                         .anyRequest()
                                         .authenticated())
                 .sessionManagement(
-                        session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .addFilterBefore(
                         jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private SimpleUrlAuthenticationFailureHandler oauth2FailureHandler() {
+        SimpleUrlAuthenticationFailureHandler handler =
+                new SimpleUrlAuthenticationFailureHandler(
+                        frontendUrl + "/login?error=oauth_failed");
+        handler.setAllowSessionCreation(false);
+        return handler;
     }
 }
