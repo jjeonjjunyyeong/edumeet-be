@@ -13,7 +13,6 @@ import com.edu.edumeet.member.dto.response.SignupResponseDto;
 import com.edu.edumeet.member.dto.response.TokenResponseDto;
 import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.member.repository.RefreshTokenRepository;
-import jakarta.transaction.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +23,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
@@ -75,11 +75,14 @@ public class MemberService {
 
         log.info("JWT 토큰 생성 완료 - memberId: {}", member.getId());
 
-        LocalDateTime refreshTokenExpiration =
-                LocalDateTime.now().plusSeconds(jwtService.getRefreshTokenExpTime() / 1000);
+        LocalDateTime refreshTokenExpiration = refreshTokenExpiration();
 
         RefreshToken refreshToken =
-                RefreshToken.create(member.getId(), refreshTokenValue, refreshTokenExpiration);
+                RefreshToken.create(
+                        member.getId(),
+                        refreshTokenValue,
+                        jwtService.extractFamilyId(refreshTokenValue),
+                        refreshTokenExpiration);
 
         log.info(
                 "RefreshToken 엔티티 생성 완료 - memberId: {}, expiration: {}",
@@ -105,6 +108,7 @@ public class MemberService {
                 .build();
     }
 
+    @Transactional(noRollbackFor = EduMeetException.class)
     public TokenResponseDto refreshAccessToken(RefreshTokenRequest request) {
         String refreshTokenValue = request.getRefreshToken();
 
@@ -120,17 +124,19 @@ public class MemberService {
 
         log.info("토큰에서 추출한 정보 - memberId: {}, email: {}", memberId, email);
 
-        RefreshToken storedRefreshToken =
-                refreshTokenRepository
-                        .findByMemberId(memberId)
-                        .orElseThrow(() -> new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN));
+        String familyId = jwtService.extractFamilyId(refreshTokenValue);
+        String newRefreshToken = jwtService.generateRefreshToken(memberId, email, familyId);
 
-        if (!storedRefreshToken.getToken().equals(refreshTokenValue)) {
-            throw new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN);
-        }
+        int rotated =
+                refreshTokenRepository.rotate(
+                        memberId,
+                        RefreshToken.hash(refreshTokenValue),
+                        RefreshToken.hash(newRefreshToken),
+                        refreshTokenExpiration());
 
-        if (storedRefreshToken.isExpired(LocalDateTime.now())) {
-            refreshTokenRepository.deleteByMemberId(memberId);
+        if (rotated == 0) {
+            log.warn("저장값과 다른 refresh 토큰으로 재발급 시도 - memberId: {}", memberId);
+            refreshTokenRepository.deleteByMemberIdAndFamilyId(memberId, familyId);
             throw new EduMeetException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
 
@@ -141,7 +147,7 @@ public class MemberService {
         return TokenResponseDto.builder()
                 .email(email)
                 .accessToken(newAccessToken)
-                .refreshToken(refreshTokenValue)
+                .refreshToken(newRefreshToken)
                 .build();
     }
 
@@ -208,13 +214,20 @@ public class MemberService {
         }
     }
 
+    private LocalDateTime refreshTokenExpiration() {
+        return LocalDateTime.now().plusSeconds(jwtService.getRefreshTokenExpTime() / 1000);
+    }
+
     private void saveOrUpdateRefreshToken(Long memberId, RefreshToken refreshToken) {
         if (refreshTokenRepository.existsByMemberId(memberId)) {
             RefreshToken existingToken =
                     refreshTokenRepository
                             .findByMemberId(memberId)
                             .orElseThrow(() -> new RuntimeException("RefreshToken 조회 실패"));
-            existingToken.updateToken(refreshToken.getToken(), refreshToken.getExpiration());
+            existingToken.updateToken(
+                    refreshToken.getTokenHash(),
+                    refreshToken.getFamilyId(),
+                    refreshToken.getExpiration());
             refreshTokenRepository.save(existingToken);
         } else {
             refreshTokenRepository.save(refreshToken);

@@ -8,6 +8,7 @@ import io.jsonwebtoken.security.Keys;
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -26,6 +27,7 @@ public class JwtService {
 
     private static final String MEMBER_ID_CLAIM = "memberId";
     private static final String TYPE_CLAIM = "typ";
+    private static final String FAMILY_ID_CLAIM = "familyId";
     private static final String ACCESS_TYPE = "access";
     private static final String REFRESH_TYPE = "refresh";
 
@@ -35,6 +37,10 @@ public class JwtService {
 
     public Long extractMemberId(String token) {
         return extractClaim(token, claims -> claims.get(MEMBER_ID_CLAIM, Long.class));
+    }
+
+    public String extractFamilyId(String token) {
+        return extractClaim(token, claims -> claims.get(FAMILY_ID_CLAIM, String.class));
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
@@ -57,12 +63,18 @@ public class JwtService {
     }
 
     public String generateRefreshToken(Long memberId, String email) {
+        return generateRefreshToken(memberId, email, UUID.randomUUID().toString());
+    }
+
+    public String generateRefreshToken(Long memberId, String email, String familyId) {
         HashMap<String, Object> claims = new HashMap<>();
         claims.put(MEMBER_ID_CLAIM, memberId);
         claims.put(TYPE_CLAIM, REFRESH_TYPE);
+        claims.put(FAMILY_ID_CLAIM, familyId);
 
         return Jwts.builder()
                 .setClaims(claims)
+                .setId(UUID.randomUUID().toString())
                 .setSubject(email)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + refreshTokenExpTime))
