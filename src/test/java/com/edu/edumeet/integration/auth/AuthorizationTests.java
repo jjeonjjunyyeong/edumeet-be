@@ -119,21 +119,18 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#17 /api/v1 와일드카드로 익명 요청이 통과한다")
     @DisplayName("익명은 클래스 상세를 조회할 수 없다")
     void anonymousClassDetailTest() throws Exception {
         anonymous(get("/api/v1/classroom/" + classId)).andExpect(status().isUnauthorized());
     }
 
     @Test
-    @Disabled("#17 /api/v1 와일드카드로 익명 요청이 통과한다")
     @DisplayName("익명은 게시글 목록을 조회할 수 없다")
     void anonymousBoardListTest() throws Exception {
         anonymous(get(boardBase)).andExpect(status().isUnauthorized());
     }
 
     @Test
-    @Disabled("#17 /api/v1 와일드카드로 익명 요청이 통과한다")
     @DisplayName("익명은 과제 목록을 조회할 수 없다")
     void anonymousAssignmentListTest() throws Exception {
         anonymous(get("/api/v1/class/" + classId + "/assignments"))

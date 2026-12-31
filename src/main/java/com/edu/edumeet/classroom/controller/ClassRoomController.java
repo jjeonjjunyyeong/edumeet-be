@@ -6,7 +6,7 @@ import com.edu.edumeet.classroom.dto.request.EvictionRequestDto;
 import com.edu.edumeet.classroom.dto.request.InviteStudentsRequestDto;
 import com.edu.edumeet.classroom.dto.response.ClassInfoResponseDto;
 import com.edu.edumeet.classroom.service.ClassService;
-import com.edu.edumeet.member.domain.SecurityMember;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.member.dto.response.SignupResponseDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -39,7 +39,7 @@ public class ClassRoomController {
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> create(
-            @AuthenticationPrincipal SecurityMember member,
+            @AuthenticationPrincipal LoginMember member,
             @RequestBody ClassCreateRequestDto classCreateDto) {
 
         log.info(
@@ -47,7 +47,7 @@ public class ClassRoomController {
                 classCreateDto.getTitle(),
                 classCreateDto.getThumbnailUuid());
 
-        classService.create(member.getMemberId(), classCreateDto);
+        classService.create(member.memberId(), classCreateDto);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("message", "클래스룸 생성이 완료되었습니다."));
@@ -56,15 +56,15 @@ public class ClassRoomController {
     @Operation(summary = "내가 생성한 클래스 목록 조회", description = "로그인한 사용자가 생성한 클래스 목록을 조회합니다.")
     @GetMapping("")
     public ResponseEntity<List<ClassInfoResponseDto>> getMyClassList(
-            @AuthenticationPrincipal SecurityMember member) {
-        return ResponseEntity.ok(classService.getMyClasses(member.getMemberId()));
+            @AuthenticationPrincipal LoginMember member) {
+        return ResponseEntity.ok(classService.getMyClasses(member.memberId()));
     }
 
     @Operation(summary = "참여한 클래스 목록 조회", description = "로그인한 사용자가 참여한 클래스 목록을 조회합니다.")
     @GetMapping("/joined")
     public ResponseEntity<List<ClassInfoResponseDto>> getJoinedClasses(
-            @AuthenticationPrincipal SecurityMember member) {
-        return ResponseEntity.ok(classService.getJoinedClasses(member.getMemberId()));
+            @AuthenticationPrincipal LoginMember member) {
+        return ResponseEntity.ok(classService.getJoinedClasses(member.memberId()));
     }
 
     @Operation(summary = "클래스 상세 조회", description = "특정 클래스의 상세 정보를 조회합니다.")
@@ -76,8 +76,8 @@ public class ClassRoomController {
     @Operation(summary = "클래스 삭제", description = "생성한 클래스를 삭제합니다.")
     @DeleteMapping("/{classId}")
     public ResponseEntity<Map<String, String>> deleteClass(
-            @PathVariable Long classId, @AuthenticationPrincipal SecurityMember member) {
-        classService.delete(member.getMemberId(), classId);
+            @PathVariable Long classId, @AuthenticationPrincipal LoginMember member) {
+        classService.delete(member.memberId(), classId);
         return ResponseEntity.ok().body(Map.of("message", "삭제가 완료되었습니다."));
     }
 
@@ -86,41 +86,40 @@ public class ClassRoomController {
     public ResponseEntity<Map<String, String>> inviteStudents(
             @PathVariable Long classId,
             @RequestBody InviteStudentsRequestDto request,
-            @AuthenticationPrincipal SecurityMember member) {
-        classService.inviteStudents(classId, member.getMemberId(), request.getEmails());
+            @AuthenticationPrincipal LoginMember member) {
+        classService.inviteStudents(classId, member.memberId(), request.getEmails());
         return ResponseEntity.ok().body(Map.of("message", "초대가 완료되었습니다."));
     }
 
     @Operation(summary = "초대 목록 조회", description = "받은 초대 목록을 조회합니다.")
     @GetMapping("/invite")
     public ResponseEntity<List<ClassInfoResponseDto>> getInviteList(
-            @AuthenticationPrincipal SecurityMember member) {
-        return ResponseEntity.ok().body(classService.getInvitedClass(member.getMemberId()));
+            @AuthenticationPrincipal LoginMember member) {
+        return ResponseEntity.ok().body(classService.getInvitedClass(member.memberId()));
     }
 
     @Operation(summary = "초대 상태 변경", description = "받은 초대를 수락 또는 거절합니다.")
     @PatchMapping("/status")
     public ResponseEntity<Map<String, String>> changeStatus(
-            @AuthenticationPrincipal SecurityMember member,
+            @AuthenticationPrincipal LoginMember member,
             @RequestBody ClassStatusChangeRequestDto classStatusChangeRequestDto) {
-        classService.changeStatus(member.getMemberId(), classStatusChangeRequestDto);
+        classService.changeStatus(member.memberId(), classStatusChangeRequestDto);
         return ResponseEntity.ok().body(Map.of("message", "상태 변경을 완료하였습니다."));
     }
 
     @Operation(summary = "클래스 멤버 조회", description = "클래스에 참여한 멤버들을 조회합니다.")
     @GetMapping("/{classId}/members")
     public ResponseEntity<List<SignupResponseDto>> getMembers(
-            @AuthenticationPrincipal SecurityMember member, @PathVariable Long classId) {
-        return ResponseEntity.ok()
-                .body(classService.getClassMembers(member.getMemberId(), classId));
+            @AuthenticationPrincipal LoginMember member, @PathVariable Long classId) {
+        return ResponseEntity.ok().body(classService.getClassMembers(member.memberId(), classId));
     }
 
     @Operation(summary = "학생 강제 퇴장", description = "클래스에서 학생을 강제로 퇴장시킵니다.")
     @DeleteMapping("/eviction")
     public ResponseEntity<Map<String, String>> evict(
-            @AuthenticationPrincipal SecurityMember member,
+            @AuthenticationPrincipal LoginMember member,
             @RequestBody EvictionRequestDto evictionRequestDto) {
-        classService.evictStudent(member.getMemberId(), evictionRequestDto);
+        classService.evictStudent(member.memberId(), evictionRequestDto);
         return ResponseEntity.ok(Map.of("message", "강제 퇴장 처리되었습니다."));
     }
 }

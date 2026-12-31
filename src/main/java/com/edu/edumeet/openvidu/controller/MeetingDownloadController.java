@@ -1,6 +1,6 @@
 package com.edu.edumeet.openvidu.controller;
 
-import com.edu.edumeet.member.domain.SecurityMember;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.openvidu.service.MeetingFileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -37,13 +37,13 @@ public class MeetingDownloadController {
     @GetMapping("/download/{meetingId}")
     public ResponseEntity<Resource> downloadMeetingFile(
             @Parameter(description = "미팅 ID", required = true) @PathVariable Long meetingId,
-            @AuthenticationPrincipal SecurityMember member) {
+            @AuthenticationPrincipal LoginMember member) {
 
-        log.info("미팅 파일 다운로드 요청 - 미팅 ID: {}, 사용자: {}", meetingId, member.getEmail());
+        log.info("미팅 파일 다운로드 요청 - 미팅 ID: {}, 사용자: {}", meetingId, member.email());
 
         // 파일 다운로드 스트림과 메타데이터 조회
         MeetingFileService.FileDownloadInfo downloadInfo =
-                meetingFileService.downloadMeetingFile(meetingId, member.getMemberId());
+                meetingFileService.downloadMeetingFile(meetingId, member.memberId());
 
         // 파일명 인코딩 (한글 파일명 지원) - RFC 5987 표준 준수
         String encodedFileName =
@@ -83,12 +83,12 @@ public class MeetingDownloadController {
     @GetMapping("/info/{meetingId}")
     public ResponseEntity<Map<String, Object>> getMeetingFileInfo(
             @Parameter(description = "미팅 ID", required = true) @PathVariable Long meetingId,
-            @AuthenticationPrincipal SecurityMember member) {
+            @AuthenticationPrincipal LoginMember member) {
 
-        log.info("미팅 파일 정보 조회 요청 - 미팅 ID: {}, 사용자: {}", meetingId, member.getEmail());
+        log.info("미팅 파일 정보 조회 요청 - 미팅 ID: {}, 사용자: {}", meetingId, member.email());
 
         MeetingFileService.FileInfo fileInfo =
-                meetingFileService.getMeetingFileInfo(meetingId, member.getMemberId());
+                meetingFileService.getMeetingFileInfo(meetingId, member.memberId());
 
         Map<String, Object> response = new HashMap<>();
         response.put("meetingId", meetingId);
@@ -105,9 +105,9 @@ public class MeetingDownloadController {
     @GetMapping("/exists/{meetingId}")
     public ResponseEntity<Map<String, Boolean>> checkMeetingFileExists(
             @Parameter(description = "미팅 ID", required = true) @PathVariable Long meetingId,
-            @AuthenticationPrincipal SecurityMember member) {
+            @AuthenticationPrincipal LoginMember member) {
 
-        boolean exists = meetingFileService.isMeetingFileExists(meetingId, member.getMemberId());
+        boolean exists = meetingFileService.isMeetingFileExists(meetingId, member.memberId());
 
         Map<String, Boolean> response = new HashMap<>();
         response.put("exists", exists);
