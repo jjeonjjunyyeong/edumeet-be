@@ -1,6 +1,8 @@
 package com.edu.edumeet.openvidu.service;
 
 import com.edu.edumeet.classroom.repository.ClassMemberRepository;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.openvidu.domain.Meeting;
 import com.edu.edumeet.openvidu.repository.MeetingRepository;
 import com.edu.edumeet.util.S3Downloader;
@@ -30,30 +32,24 @@ public class MeetingFileService {
 
         // S3 URL이 없는 경우
         if (meeting.getS3url() == null || meeting.getS3url().trim().isEmpty()) {
-            throw new IllegalArgumentException("해당 미팅에 녹화 파일이 없습니다.");
+            throw new EduMeetException(ErrorCode.MEETING_FILE_NOT_FOUND);
         }
 
-        try {
-            // S3에서 파일 다운로드
-            S3Downloader.S3FileInfo s3FileInfo = s3Downloader.downloadFile(meeting.getS3url());
+        // S3에서 파일 다운로드
+        S3Downloader.S3FileInfo s3FileInfo = s3Downloader.downloadFile(meeting.getS3url());
 
-            // 지원하는 파일 타입인지 검증
-            validateSupportedFileType(s3FileInfo.getContentType());
+        // 지원하는 파일 타입인지 검증
+        validateSupportedFileType(s3FileInfo.getContentType());
 
-            // 실제 파일의 Content-Type을 기반으로 파일명 생성
-            String fileName = generateFileName(meeting, s3FileInfo.getContentType());
+        // 실제 파일의 Content-Type을 기반으로 파일명 생성
+        String fileName = generateFileName(meeting, s3FileInfo.getContentType());
 
-            return FileDownloadInfo.builder()
-                    .inputStream(s3FileInfo.getInputStream())
-                    .fileName(fileName)
-                    .contentType(s3FileInfo.getContentType())
-                    .contentLength(s3FileInfo.getContentLength())
-                    .build();
-
-        } catch (Exception e) {
-            log.error("S3 파일 다운로드 실패 - 미팅 ID: {}, S3 URL: {}", meetingId, meeting.getS3url(), e);
-            throw new RuntimeException("파일 다운로드에 실패했습니다: " + e.getMessage());
-        }
+        return FileDownloadInfo.builder()
+                .inputStream(s3FileInfo.getInputStream())
+                .fileName(fileName)
+                .contentType(s3FileInfo.getContentType())
+                .contentLength(s3FileInfo.getContentLength())
+                .build();
     }
 
     /** 미팅 파일 정보 조회 */
@@ -117,7 +113,7 @@ public class MeetingFileService {
         Meeting meeting =
                 meetingRepository
                         .findById(meetingId)
-                        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 미팅입니다."));
+                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEETING_NOT_FOUND));
 
         // 권한 확인: 클래스 생성자이거나 클래스 멤버여야 함
         Long classRoomId = meeting.getClassRoom().getId();
@@ -131,7 +127,7 @@ public class MeetingFileService {
         boolean isMember =
                 classMemberRepository.existsByClassRoomIdAndMemberId(classRoomId, memberId);
         if (!isMember) {
-            throw new SecurityException("해당 미팅 파일에 접근할 권한이 없습니다.");
+            throw new EduMeetException(ErrorCode.FORBIDDEN);
         }
 
         return meeting;

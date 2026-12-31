@@ -256,17 +256,37 @@ class MeetingTests {
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("없는 반의 강의 목록을 조회하면 404")
     void listUnknownClassTest() throws Exception {
-        send(ownerToken, get(BASE + "/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
+        send(ownerToken, get(BASE + "/" + Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLASS_NOT_FOUND"));
     }
 
     @Test
-    @Disabled("#36 IllegalArgumentException을 처리하는 곳이 없어 본문이 빈 200이 나간다")
     @DisplayName("없는 강의를 종료하면 404")
     void endUnknownMeetingTest() throws Exception {
-        send(ownerToken, patch(BASE + "/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
+        send(ownerToken, patch(BASE + "/" + Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEETING_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("없는 반에서 토큰을 요청하면 404")
+    void tokenInUnknownClassTest() throws Exception {
+        openMeetingRequest(ownerToken, Long.MAX_VALUE, "1교시")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLASS_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("반 밖의 회원이 강의 목록을 조회하면 403")
+    void outsiderListTest() throws Exception {
+        Long classId = createClass();
+
+        send(outsiderToken, get(BASE + "/" + classId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private Long createClass() throws Exception {

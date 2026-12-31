@@ -50,31 +50,16 @@ public class OpenviduController {
                 meetingCreateRequestDto.getTitle(),
                 meetingCreateRequestDto.getClassId());
 
-        try {
-            // 미팅 생성
-            openviduService.create(member.getMemberId(), meetingCreateRequestDto);
-            log.info("✅ 미팅 생성 완료");
+        // 미팅 생성
+        openviduService.create(member.getMemberId(), meetingCreateRequestDto);
+        log.info("✅ 미팅 생성 완료");
 
-            // 토큰 생성
-            Map<String, Object> tokenResult =
-                    openviduService.createToken(
-                            meetingCreateRequestDto.getTitle(), member.getEmail());
-            log.info("✅ 토큰 생성 완료 - roomName: {}", meetingCreateRequestDto.getTitle());
+        // 토큰 생성
+        Map<String, Object> tokenResult =
+                openviduService.createToken(meetingCreateRequestDto.getTitle(), member.getEmail());
+        log.info("✅ 토큰 생성 완료 - roomName: {}", meetingCreateRequestDto.getTitle());
 
-            return ResponseEntity.ok(tokenResult);
-
-        } catch (IllegalArgumentException e) {
-            log.error("❌ 토큰 생성 실패 - 잘못된 요청: {}", e.getMessage());
-            response.put("success", false);
-            response.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(response);
-
-        } catch (Exception e) {
-            log.error("❌ 토큰 생성 실패 - 서버 오류: {}", e.getMessage(), e);
-            response.put("success", false);
-            response.put("error", "토큰 생성 중 오류가 발생했습니다: " + e.getMessage());
-            return ResponseEntity.internalServerError().body(response);
-        }
+        return ResponseEntity.ok(tokenResult);
     }
 
     @PatchMapping("/{meetingId}")
