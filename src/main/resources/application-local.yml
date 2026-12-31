@@ -46,6 +46,7 @@ front:
 jwt:
   secret: j+bPHLasgDAbTOpj3cS7V6RA/XJPKqa20cNF7FLqq30OCItxVhbZ5pLlWSiIAF/G
   expiration_time: 3600000
+  refresh_expiration_time: 21600000
 
 openvidu:
   url: ws://localhost:7880

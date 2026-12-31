@@ -91,6 +91,7 @@ class ErrorResponseTests {
     void expiredTokenTest() throws Exception {
         assertInvalidToken(
                 Jwts.builder()
+                        .claim("typ", "access")
                         .setSubject(EMAIL)
                         .setExpiration(new Date(System.currentTimeMillis() - 1000))
                         .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret)))
