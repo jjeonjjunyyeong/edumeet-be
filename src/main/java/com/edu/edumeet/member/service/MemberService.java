@@ -69,6 +69,18 @@ public class MemberService {
 
         log.info("회원 정보 조회 성공 - memberId: {}, email: {}", member.getId(), member.getEmail());
 
+        TokenResponseDto tokens = issueTokens(member);
+
+        log.info("로그인 성공: {}", email);
+
+        return tokens;
+    }
+
+    public TokenResponseDto issueTokens(Long memberId) {
+        return issueTokens(getMemberById(memberId));
+    }
+
+    private TokenResponseDto issueTokens(Member member) {
         String accessToken = jwtService.generateAccessToken(member.getId(), member.getEmail());
         String refreshTokenValue =
                 jwtService.generateRefreshToken(member.getId(), member.getEmail());
@@ -98,8 +110,6 @@ public class MemberService {
                     "RefreshToken 저장 실패 - memberId: {}, member 객체: {}", member.getId(), member, e);
             throw new RuntimeException("로그인 처리 중 오류가 발생했습니다.", e);
         }
-
-        log.info("로그인 성공: {}", email);
 
         return TokenResponseDto.builder()
                 .email(member.getEmail())
