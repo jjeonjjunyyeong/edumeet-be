@@ -250,10 +250,9 @@ class MemberTokenTests {
     void accessTokenAuthenticatesTest() throws Exception {
         String accessToken = login().get("accessToken").asText();
 
-        mockMvc.perform(get("/api/classes/{classId}/categories", 1L))
-                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/classroom")).andExpect(status().isUnauthorized());
         mockMvc.perform(
-                        get("/api/classes/{classId}/categories", 1L)
+                        get("/api/v1/classroom")
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk());
     }
