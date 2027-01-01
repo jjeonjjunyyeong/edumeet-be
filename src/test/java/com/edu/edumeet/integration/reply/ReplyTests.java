@@ -1,6 +1,7 @@
 package com.edu.edumeet.integration.reply;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -18,7 +19,6 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +71,7 @@ class ReplyTests {
                         .apply(springSecurity())
                         .build();
         ownerToken = TestTokens.bearer(memberRepository, jwtService, OWNER_EMAIL);
+        jdbcTemplate.update("update member set nickname = '방장' where email = ?", OWNER_EMAIL);
         Long ownerId = memberRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId();
         send(
                 post("/api/v1/classroom"),
@@ -85,12 +86,7 @@ class ReplyTests {
                         List.of("자바")));
         Long classId = classRepository.findAllByMemberIdAndIsDeletedFalse(ownerId).get(0).getId();
         boardBase = "/api/v1/class/" + classId + "/boards";
-        boardId =
-                readLong(
-                        send(
-                                post(boardBase),
-                                Map.of("title", "첫 글", "content", "내용", "writer", OWNER_EMAIL)),
-                        "id");
+        boardId = readLong(send(post(boardBase), Map.of("title", "첫 글", "content", "내용")), "id");
         replyBase = boardBase + "/" + boardId + "/replies";
     }
 
@@ -102,29 +98,20 @@ class ReplyTests {
         send(get(replyBase + "/" + replyId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.replyText").value("첫 댓글"))
-                .andExpect(jsonPath("$.boardId").value(boardId));
+                .andExpect(jsonPath("$.boardId").value(boardId))
+                .andExpect(jsonPath("$.writer").value("방장"))
+                .andExpect(jsonPath("$.replayer").doesNotExist());
     }
 
     @Test
-    @Disabled("#47 생성 요청 본문의 id로 기존 댓글을 덮어쓴다")
     @DisplayName("댓글 생성 요청에 기존 id를 넣어도 새 댓글이 생기고 기존 댓글은 그대로다")
     void createIgnoresIdTest() throws Exception {
         Long replyId = createReply();
 
         Long createdId =
                 readLong(
-                        send(
-                                        post(replyBase),
-                                        Map.of(
-                                                "id",
-                                                replyId,
-                                                "boardId",
-                                                boardId,
-                                                "replyText",
-                                                "새 댓글",
-                                                "replayer",
-                                                OWNER_EMAIL))
-                                .andExpect(status().isOk()),
+                        send(post(replyBase), Map.of("id", replyId, "replyText", "새 댓글"))
+                                .andExpect(status().isCreated()),
                         "reply_id");
 
         assertThat(createdId).isNotEqualTo(replyId);
@@ -145,9 +132,7 @@ class ReplyTests {
     @Test
     @DisplayName("없는 댓글을 수정하면 404")
     void modifyMissingTest() throws Exception {
-        send(
-                        put(replyBase + "/" + MISSING_ID),
-                        Map.of("boardId", boardId, "replyText", "고친 댓글", "replayer", OWNER_EMAIL))
+        send(put(replyBase + "/" + MISSING_ID), Map.of("replyText", "고친 댓글"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("REPLY_NOT_FOUND"));
     }
@@ -179,14 +164,7 @@ class ReplyTests {
                                 .header(HttpHeaders.AUTHORIZATION, ownerToken)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
-                                        objectMapper.writeValueAsString(
-                                                Map.of(
-                                                        "boardId",
-                                                        MISSING_ID,
-                                                        "replyText",
-                                                        "댓글",
-                                                        "replayer",
-                                                        OWNER_EMAIL))))
+                                        objectMapper.writeValueAsString(Map.of("replyText", "댓글"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
     }
@@ -196,9 +174,7 @@ class ReplyTests {
     void createOnDeletedBoardTest() throws Exception {
         send(delete(boardBase + "/" + boardId));
 
-        send(
-                        post(replyBase),
-                        Map.of("boardId", boardId, "replyText", "댓글", "replayer", OWNER_EMAIL))
+        send(post(replyBase), Map.of("replyText", "댓글"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
     }
@@ -221,18 +197,66 @@ class ReplyTests {
                 .andExpect(jsonPath("$.code").value("REPLY_DEPTH_EXCEEDED"));
     }
 
+    @Test
+    @DisplayName("댓글 목록과 대댓글에 작성자의 닉네임이 나온다")
+    void listWriterTest() throws Exception {
+        Long parentId = createReply();
+        createChild(parentId).andExpect(status().isCreated());
+
+        send(get(replyBase))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dtoList[*].writer").value(contains("방장", "방장")));
+        send(get(replyBase + "/hierarchical"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dtoList[0].writer").value("방장"))
+                .andExpect(jsonPath("$.dtoList[0].children[0].writer").value("방장"));
+        send(get(replyBase + "/" + parentId + "/children"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].writer").value("방장"));
+    }
+
+    @Test
+    @DisplayName("다른 클래스의 경로나 없는 게시글로는 댓글을 읽거나 쓸 수 없다")
+    void otherClassPathTest() throws Exception {
+        Long replyId = createReply();
+        send(
+                post("/api/v1/classroom"),
+                Map.of("title", "다른 반", "description", "설명", "limit", 30, "tags", List.of()));
+        Long ownerId = memberRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId();
+        Long otherClassId =
+                classRepository.findAllByMemberIdAndIsDeletedFalse(ownerId).stream()
+                        .filter(classRoom -> classRoom.getTitle().equals("다른 반"))
+                        .findFirst()
+                        .orElseThrow()
+                        .getId();
+
+        for (String base :
+                List.of(
+                        "/api/v1/class/" + otherClassId + "/boards/" + boardId + "/replies",
+                        boardBase + "/" + MISSING_ID + "/replies")) {
+            Map<String, String> body = Map.of("replyText", "댓글");
+            for (ResultActions result :
+                    List.of(
+                            send(get(base)),
+                            send(get(base + "/hierarchical")),
+                            send(get(base + "/" + replyId)),
+                            send(get(base + "/" + replyId + "/children")),
+                            send(post(base), body),
+                            send(post(base + "/" + replyId + "/reply"), body),
+                            send(put(base + "/" + replyId), body),
+                            send(delete(base + "/" + replyId)))) {
+                result.andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+            }
+        }
+    }
+
     private ResultActions createChild(Long parentId) throws Exception {
-        return send(
-                post(replyBase + "/" + parentId + "/reply"),
-                Map.of("boardId", boardId, "replyText", "대댓글", "replayer", OWNER_EMAIL));
+        return send(post(replyBase + "/" + parentId + "/reply"), Map.of("replyText", "대댓글"));
     }
 
     private Long createReply() throws Exception {
-        return readLong(
-                send(
-                        post(replyBase),
-                        Map.of("boardId", boardId, "replyText", "첫 댓글", "replayer", OWNER_EMAIL)),
-                "reply_id");
+        return readLong(send(post(replyBase), Map.of("replyText", "첫 댓글")), "reply_id");
     }
 
     private Long readLong(ResultActions result, String field) throws Exception {

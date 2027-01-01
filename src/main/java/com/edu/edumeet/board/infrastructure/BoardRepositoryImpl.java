@@ -106,6 +106,11 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
+    public boolean existsInClass(Long id, Long classId) {
+        return boardJpaRepository.existsByIdAndClassIdAndDeletedAtIsNull(id, classId);
+    }
+
+    @Override
     public void deleteById(Long id) {
         // 물리적 삭제 대신 논리적 삭제 수행
         Optional<BoardJpaEntity> entityOptional = boardJpaRepository.findById(id);

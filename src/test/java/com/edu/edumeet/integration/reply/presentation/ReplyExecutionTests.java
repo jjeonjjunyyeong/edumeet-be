@@ -10,6 +10,7 @@ import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaRepository;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import java.util.List;
@@ -75,7 +76,7 @@ public class ReplyExecutionTests {
         ReplyDTO replyDTO =
                 ReplyDTO.builder()
                         .replyText("테스트 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .boardId(testBoardId)
                         .build();
 
@@ -89,11 +90,7 @@ public class ReplyExecutionTests {
     void registerReplyTest() {
         // given - 테스트 데이터 준비
         ReplyDTO replyDTO =
-                ReplyDTO.builder()
-                        .replyText("새 댓글")
-                        .replayer("newUser")
-                        .boardId(testBoardId)
-                        .build();
+                ReplyDTO.builder().replyText("새 댓글").writer("newUser").boardId(testBoardId).build();
 
         // when - 테스트 실행
         Long newReplyId = replyService.register(replyDTO);
@@ -102,7 +99,7 @@ public class ReplyExecutionTests {
         ReplyDTO savedReply = replyService.read(newReplyId);
         assertThat(savedReply).isNotNull();
         assertThat(savedReply.getReplyText()).isEqualTo("새 댓글");
-        assertThat(savedReply.getReplayer()).isEqualTo("newUser");
+        assertThat(savedReply.getWriter()).isEqualTo("newUser");
 
         log.info("댓글 등록 성공: ID={}", newReplyId);
     }
@@ -132,7 +129,7 @@ public class ReplyExecutionTests {
         assertThat(replyDTO).isNotNull();
 
         // when - 테스트 실행
-        replyService.remove(testReplyId);
+        replyService.remove(1L, testReplyId, new LoginMember(1L, "tester"));
 
         // then - 결과 검증
         assertThatThrownBy(() -> replyService.read(testReplyId))
@@ -151,7 +148,7 @@ public class ReplyExecutionTests {
             ReplyDTO replyDTO =
                     ReplyDTO.builder()
                             .replyText("목록 테스트 댓글 " + i)
-                            .replayer("listTester")
+                            .writer("listTester")
                             .boardId(testBoardId)
                             .build();
             replyService.register(replyDTO);
@@ -180,7 +177,7 @@ public class ReplyExecutionTests {
         ReplyDTO childReply =
                 ReplyDTO.builder()
                         .replyText("대댓글")
-                        .replayer("childReplyer")
+                        .writer("childReplyer")
                         .boardId(testBoardId)
                         .parentReplyId(testReplyId)
                         .build();
@@ -207,7 +204,7 @@ public class ReplyExecutionTests {
                     ReplyDTO.builder()
                             .boardId(testBoardId)
                             .replyText("최상위 댓글 " + i)
-                            .replayer("user" + i)
+                            .writer("user" + i)
                             .build();
             rootReplyIds[i] = replyService.register(rootReply);
         }
@@ -217,7 +214,7 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("첫 번째 댓글의 첫 번째 대댓글")
-                        .replayer("child1")
+                        .writer("child1")
                         .parentReplyId(rootReplyIds[0])
                         .build());
 
@@ -225,7 +222,7 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("첫 번째 댓글의 두 번째 대댓글")
-                        .replayer("child2")
+                        .writer("child2")
                         .parentReplyId(rootReplyIds[0])
                         .build());
 
@@ -234,7 +231,7 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("두 번째 댓글의 대댓글")
-                        .replayer("child3")
+                        .writer("child3")
                         .parentReplyId(rootReplyIds[1])
                         .build());
 
@@ -276,7 +273,7 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("최상위 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .build();
         Long rootReplyId = replyService.register(rootReply);
 
@@ -285,7 +282,7 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("원본 대댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(rootReplyId)
                         .build();
         Long childReplyId = replyService.register(childReply);
@@ -297,7 +294,7 @@ public class ReplyExecutionTests {
                         .id(childReplyId)
                         .boardId(testBoardId)
                         .replyText("수정된 대댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(rootReplyId)
                         .build();
 
@@ -321,7 +318,7 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("삭제될 최상위 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .build();
         Long rootReplyId = replyService.register(rootReply);
 
@@ -330,13 +327,13 @@ public class ReplyExecutionTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("함께 삭제될 대댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(rootReplyId)
                         .build();
         Long childReplyId = replyService.register(childReply);
 
         // when - 테스트 실행
-        replyService.remove(rootReplyId);
+        replyService.remove(1L, rootReplyId, new LoginMember(1L, "tester"));
 
         // then - 결과 검증
         assertThatThrownBy(() -> replyService.read(rootReplyId))

@@ -64,7 +64,8 @@ class BoardConcurrencyTests {
                                 .classId(CLASS_ID)
                                 .categoryId(categoryId)
                                 .boardType(BoardType.NORMAL.name())
-                                .build());
+                                .build(),
+                        1L);
     }
 
     @AfterEach

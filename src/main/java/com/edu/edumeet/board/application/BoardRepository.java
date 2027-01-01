@@ -13,6 +13,8 @@ public interface BoardRepository {
 
     Optional<Board> findById(Long id);
 
+    boolean existsInClass(Long id, Long classId);
+
     void deleteById(Long id);
 
     boolean restoreById(Long id); // boolean 반환으로 변경

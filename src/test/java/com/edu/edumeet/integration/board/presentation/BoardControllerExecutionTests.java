@@ -16,6 +16,7 @@ import com.edu.edumeet.board.presentation.dto.BoardListAllDTO;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
 import com.edu.edumeet.config.jwt.JwtService;
+import com.edu.edumeet.member.service.MemberService;
 import com.edu.edumeet.s3.util.S3Uploader;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -37,6 +38,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 @DisplayName("게시판 컨트롤러 실행 테스트")
 public class BoardControllerExecutionTests {
     @Mock private BoardService boardService;
+
+    @Mock private MemberService memberService;
 
     @Mock private S3Uploader s3Uploader;
 

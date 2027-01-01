@@ -93,37 +93,11 @@ class ReplyQueryCountTests {
     }
 
     private Long boardWithReplies(int topLevelCount) throws Exception {
-        Long boardId =
-                readId(
-                        send(
-                                post(boardBase),
-                                Map.of("title", "첫 글", "content", "내용", "writer", OWNER_EMAIL)),
-                        "id");
+        Long boardId = readId(send(post(boardBase), Map.of("title", "첫 글", "content", "내용")), "id");
         String replyBase = boardBase + "/" + boardId + "/replies";
         for (int i = 0; i < topLevelCount; i++) {
-            Long parentId =
-                    readId(
-                            send(
-                                    post(replyBase),
-                                    Map.of(
-                                            "boardId",
-                                            boardId,
-                                            "replyText",
-                                            "댓글",
-                                            "replayer",
-                                            OWNER_EMAIL)),
-                            "reply_id");
-            send(
-                    post(replyBase),
-                    Map.of(
-                            "boardId",
-                            boardId,
-                            "replyText",
-                            "대댓글",
-                            "replayer",
-                            OWNER_EMAIL,
-                            "parentReplyId",
-                            parentId));
+            Long parentId = readId(send(post(replyBase), Map.of("replyText", "댓글")), "reply_id");
+            send(post(replyBase), Map.of("replyText", "대댓글", "parentReplyId", parentId));
         }
         return boardId;
     }

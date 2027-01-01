@@ -5,10 +5,13 @@ import com.edu.edumeet.attachment.presentation.AttachmentService;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
 import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.domain.BoardCategory;
+import com.edu.edumeet.board.domain.BoardType;
 import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.*;
+import com.edu.edumeet.classroom.service.ClassAuthorization;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.reply.application.ReplyRepository;
 import com.edu.edumeet.s3.util.S3Uploader;
 import java.util.List;
@@ -19,6 +22,7 @@ import lombok.extern.log4j.Log4j2;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +40,7 @@ public class BoardServiceImpl implements BoardService {
     private final S3Uploader s3Uploader;
     private final AttachmentAdapter attachmentAdapter;
     private final AttachmentService attachmentService;
+    private final ClassAuthorization classAuthorization;
 
     private BoardDTO convertToBoardDTO(BoardListAllDTO dto) {
         BoardDTO boardDTO =
@@ -57,11 +62,12 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
-    public Long register(BoardDTO boardDTO) {
+    public Long register(BoardDTO boardDTO, Long memberId) {
         validateBoardData(boardDTO);
         validateCategoryExists(boardDTO.getCategoryId());
 
         Board board = dtoToDomain(boardDTO);
+        requireOwnerToPin(board, memberId);
         Long savedId = boardRepository.save(board);
 
         // 서비스 계층에서 예외 처리
@@ -111,8 +117,12 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
-    public void modify(BoardDTO boardDTO) {
+    public void modify(BoardDTO boardDTO, Long memberId) {
         Board board = findBoardByIdOrThrow(boardDTO.getId());
+
+        if (!board.getWriter().equals(boardDTO.getWriter())) {
+            throw new AccessDeniedException("작성자가 아니다");
+        }
 
         // 유효성 검증
         validateBoardData(boardDTO);
@@ -129,6 +139,10 @@ public class BoardServiceImpl implements BoardService {
                         .change(boardDTO.getTitle(), boardDTO.getContent())
                         .changeBoardImages(boardDTO.getBoardImages());
 
+        if (modifiedBoard.getBoardType() != board.getBoardType()) {
+            requireOwnerToPin(modifiedBoard, memberId);
+        }
+
         // 수정된 게시글 저장
         Long savedId = boardRepository.save(modifiedBoard);
         validateSaveResult(savedId);
@@ -138,9 +152,8 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
-    public void remove(Long id) {
-        // 게시글 존재 여부 확인
-        findBoardByIdOrThrow(id);
+    public void remove(Long id, LoginMember member) {
+        requireWriterOrOwner(findBoardByIdOrThrow(id), member);
 
         // 게시글 논리적 삭제
         boardRepository.deleteById(id);
@@ -152,9 +165,14 @@ public class BoardServiceImpl implements BoardService {
 
     @Override
     @Transactional
-    public void restore(Long id) {
+    public void restore(Long classId, Long id, LoginMember member) {
         // 삭제된 게시글 포함하여 조회
         Board board = findBoardByIdIncludeDeletedOrThrow(id);
+
+        if (!classId.equals(board.getClassId())) {
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
+        }
+        requireWriterOrOwner(board, member);
 
         // 이미 삭제되지 않은 상태인지 확인
         if (!board.isDeleted()) {
@@ -244,6 +262,28 @@ public class BoardServiceImpl implements BoardService {
         validateSaveResult(savedId);
 
         return updatedBoard.getDislike();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireInClass(Long classId, Long id) {
+        if (!boardRepository.existsInClass(id, classId)) {
+            throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
+        }
+    }
+
+    private void requireWriterOrOwner(Board board, LoginMember member) {
+        if (!board.getWriter().equals(member.email())
+                && !classAuthorization.isOwner(board.getClassId(), member.memberId())) {
+            throw new AccessDeniedException("작성자도 방장도 아니다");
+        }
+    }
+
+    private void requireOwnerToPin(Board board, Long memberId) {
+        if (board.getBoardType() != BoardType.NORMAL
+                && !classAuthorization.isOwner(board.getClassId(), memberId)) {
+            throw new AccessDeniedException("공지와 추천 글은 방장만 지정한다");
+        }
     }
 
     private void validateCategoryExists(Long categoryId) {

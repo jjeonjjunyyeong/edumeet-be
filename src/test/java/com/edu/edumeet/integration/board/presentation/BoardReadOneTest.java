@@ -62,7 +62,7 @@ public class BoardReadOneTest {
                         .categoryId(testCategoryId)
                         .build();
 
-        testBoardId = boardService.register(boardDTO);
+        testBoardId = boardService.register(boardDTO, 1L);
 
         // 이미지 추가
         String uuid = UUID.randomUUID().toString();

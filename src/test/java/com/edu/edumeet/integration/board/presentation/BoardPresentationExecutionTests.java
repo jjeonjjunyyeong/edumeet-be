@@ -88,7 +88,7 @@ public class BoardPresentationExecutionTests {
                         .build();
 
         // when
-        Long newBoardId = boardService.register(boardDTO);
+        Long newBoardId = boardService.register(boardDTO, 1L);
 
         // then
         BoardDTO savedBoard = boardService.readOne(newBoardId);
@@ -110,7 +110,7 @@ public class BoardPresentationExecutionTests {
         boardDTO.setContent("수정된 내용");
 
         // when
-        boardService.modify(boardDTO);
+        boardService.modify(boardDTO, 1L);
 
         // then
         BoardDTO modifiedBoard = boardService.readOne(testBoardId);
@@ -135,7 +135,7 @@ public class BoardPresentationExecutionTests {
                             .classId(1L)
                             .categoryId(testCategoryId)
                             .build();
-            boardService.register(boardDTO);
+            boardService.register(boardDTO, 1L);
         }
 
         // when
@@ -177,7 +177,7 @@ public class BoardPresentationExecutionTests {
                         .categoryId(otherCategoryId)
                         .build();
 
-        boardService.register(otherCategoryBoard);
+        boardService.register(otherCategoryBoard, 1L);
 
         // when - 카테고리 필터링은 PageRequestDTO에 조건을 추가하여 수행
         PageRequestDTO pageRequestDTO =

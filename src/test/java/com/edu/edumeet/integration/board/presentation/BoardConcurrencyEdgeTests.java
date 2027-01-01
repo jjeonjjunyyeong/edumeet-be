@@ -71,7 +71,7 @@ public class BoardConcurrencyEdgeTests {
                         .boardType(BoardType.NORMAL.name())
                         .build();
 
-        boardId = boardService.register(boardDTO);
+        boardId = boardService.register(boardDTO, 1L);
         log.info("Test board created with ID: {}", boardId);
     }
 

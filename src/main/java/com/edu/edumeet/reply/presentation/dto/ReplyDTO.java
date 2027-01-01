@@ -2,9 +2,6 @@ package com.edu.edumeet.reply.presentation.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,13 +18,11 @@ public class ReplyDTO {
 
     private Long id;
 
-    @NotNull private Long boardId;
+    private Long boardId;
 
-    @NotEmpty(message = "비어있으면 안된다.")
-    @Size(min = 1, max = 255, message = "댓글내용은 1~255이하")
     private String replyText;
 
-    @NotEmpty private String replayer;
+    private String writer;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime regDate;
