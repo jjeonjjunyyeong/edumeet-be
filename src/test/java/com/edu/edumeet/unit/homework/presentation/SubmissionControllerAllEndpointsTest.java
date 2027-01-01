@@ -8,6 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
+import com.edu.edumeet.classroom.domain.ClassMember;
+import com.edu.edumeet.classroom.domain.ClassRoom;
+import com.edu.edumeet.classroom.repository.ClassMemberRepository;
+import com.edu.edumeet.classroom.repository.ClassRepository;
 import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.homework.infrastructure.AssignmentJpaRepository;
 import com.edu.edumeet.homework.infrastructure.SubmissionJpaRepository;
@@ -25,7 +29,6 @@ import java.util.List;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,12 +72,17 @@ public class SubmissionControllerAllEndpointsTest {
 
     @Autowired private JwtService jwtService;
 
+    @Autowired private ClassRepository classRepository;
+
+    @Autowired private ClassMemberRepository classMemberRepository;
+
     // 테스트 데이터 상수
-    private static final Long TEST_CLASS_ID = 1L;
+    private static final String EMAIL = "mockmvc@edumeet.test";
     private static final String TEST_CLASS_MEMBER_EMAIL = "100L";
     private static final String TEACHER_EMAIL = "teacher@example.com";
     private static final String TEACHER_NAME = "테스트선생님";
 
+    private Long testClassId;
     private Long testAssignmentId;
     private Long testSubmissionId;
 
@@ -131,7 +139,16 @@ public class SubmissionControllerAllEndpointsTest {
         log.info("=== 테스트 환경 설정 시작 ===");
 
         // MockMvc 설정
-        String token = TestTokens.bearer(memberRepository, jwtService, "mockmvc@edumeet.test");
+        String token = TestTokens.bearer(memberRepository, jwtService, EMAIL);
+        TestTokens.bearer(memberRepository, jwtService, TEACHER_EMAIL);
+        ClassRoom classRoom =
+                classRepository.save(
+                        ClassRoom.builder()
+                                .member(memberRepository.findByEmail(TEACHER_EMAIL).orElseThrow())
+                                .title("자바 기초")
+                                .build());
+        testClassId = classRoom.getId();
+        join(classRoom, EMAIL);
         this.mockMvc =
                 MockMvcBuilders.webAppContextSetup(webApplicationContext)
                         .apply(springSecurity())
@@ -149,11 +166,19 @@ public class SubmissionControllerAllEndpointsTest {
 
         log.info(
                 "테스트 준비 완료: classId={}, assignmentId={}, classMemberId={}, submissionId={}",
-                TEST_CLASS_ID,
+                testClassId,
                 testAssignmentId,
                 TEST_CLASS_MEMBER_EMAIL,
                 testSubmissionId);
         log.info("=== 테스트 환경 설정 완료 ===");
+    }
+
+    private void join(ClassRoom classRoom, String email) {
+        classMemberRepository.save(
+                ClassMember.builder()
+                        .classRoom(classRoom)
+                        .member(memberRepository.findByEmail(email).orElseThrow())
+                        .build());
     }
 
     @AfterEach
@@ -178,7 +203,7 @@ public class SubmissionControllerAllEndpointsTest {
     private void createTestAssignment() {
         AssignmentCreateDTO assignmentCreateDTO =
                 createTestAssignmentDTO("통합테스트 과제", "제출물 테스트를 위한 과제입니다");
-        testAssignmentId = assignmentService.createAssignment(assignmentCreateDTO, TEST_CLASS_ID);
+        testAssignmentId = assignmentService.createAssignment(assignmentCreateDTO, testClassId);
         log.info("테스트용 과제 생성 완료: assignmentId={}", testAssignmentId);
     }
 
@@ -186,7 +211,7 @@ public class SubmissionControllerAllEndpointsTest {
     private void createTestSubmission() {
         SubmissionCreateDTO submissionCreateDTO =
                 createTestSubmissionDTO(TEST_CLASS_MEMBER_EMAIL, "테스트학생", "통합테스트 제출물 내용");
-        testSubmissionId = submissionService.submitAssignment(submissionCreateDTO);
+        testSubmissionId = submissionService.submitAssignment(submissionCreateDTO, testClassId);
         log.info("테스트용 제출물 생성 완료: submissionId={}", testSubmissionId);
     }
 
@@ -212,7 +237,7 @@ public class SubmissionControllerAllEndpointsTest {
                 mockMvc.perform(
                                 post(
                                                 "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                                TEST_CLASS_ID,
+                                                testClassId,
                                                 testAssignmentId)
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(requestJson))
@@ -233,7 +258,7 @@ public class SubmissionControllerAllEndpointsTest {
         SubmissionDTO savedSubmission = submissionService.getSubmission(createdSubmissionId);
         assertThat(savedSubmission).isNotNull();
         assertThat(savedSubmission.getContent()).isEqualTo(content);
-        assertThat(savedSubmission.getClassMemberEmail()).isEqualTo("200L");
+        assertThat(savedSubmission.getClassMemberEmail()).isEqualTo(EMAIL);
         assertThat(savedSubmission.getAssignmentId()).isEqualTo(testAssignmentId);
 
         log.info("과제 제출 테스트 성공!");
@@ -262,7 +287,7 @@ public class SubmissionControllerAllEndpointsTest {
         mockMvc.perform(
                         post(
                                         "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                        TEST_CLASS_ID,
+                                        testClassId,
                                         testAssignmentId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(requestJson))
@@ -272,7 +297,6 @@ public class SubmissionControllerAllEndpointsTest {
     }
 
     @Test
-    @Disabled("#30 제출이 과제의 존재를 검사하지 않아 201이 나가고 제출 행이 생긴다")
     @DisplayName(
             "POST /api/v1/class/{classId}/submissions/assignment/{assignmentId} - 존재하지 않는 과제 ID 테스트")
     void submitAssignmentWithNonExistentAssignmentTest() throws Exception {
@@ -287,7 +311,7 @@ public class SubmissionControllerAllEndpointsTest {
         mockMvc.perform(
                         post(
                                         "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                        TEST_CLASS_ID,
+                                        testClassId,
                                         nonExistentAssignmentId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(requestJson))
@@ -310,7 +334,7 @@ public class SubmissionControllerAllEndpointsTest {
         AssignmentCreateDTO newAssignmentDTO =
                 createTestAssignmentDTO("워크플로우 테스트 과제", "워크플로우 테스트를 위한 과제입니다");
         Long workflowAssignmentId =
-                assignmentService.createAssignment(newAssignmentDTO, TEST_CLASS_ID);
+                assignmentService.createAssignment(newAssignmentDTO, testClassId);
         log.info("1. 워크플로우용 과제 생성 완료 - ID: {}", workflowAssignmentId);
 
         // 2. 제출물 제출
@@ -327,7 +351,7 @@ public class SubmissionControllerAllEndpointsTest {
                 mockMvc.perform(
                                 post(
                                                 "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                                TEST_CLASS_ID,
+                                                testClassId,
                                                 workflowAssignmentId)
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(submitJson))
@@ -341,7 +365,7 @@ public class SubmissionControllerAllEndpointsTest {
         SubmissionDTO submittedWork = submissionService.getSubmission(workflowSubmissionId);
         assertThat(submittedWork).isNotNull();
         assertThat(submittedWork.getContent()).isEqualTo("워크플로우 테스트 제출물 내용");
-        assertThat(submittedWork.getClassMemberEmail()).isEqualTo("999L");
+        assertThat(submittedWork.getClassMemberEmail()).isEqualTo(EMAIL);
         log.info("3. 제출물 조회 확인 완료");
 
         // 4. 시스템 변경사항 확인
@@ -362,7 +386,10 @@ public class SubmissionControllerAllEndpointsTest {
         String[] studentEmails = {"500L", "501L", "502L"};
         String[] studentNames = {"학생1", "학생2", "학생3"};
 
+        ClassRoom classRoom = classRepository.findById(testClassId).orElseThrow();
         for (int i = 0; i < studentEmails.length; i++) {
+            String token = TestTokens.bearer(memberRepository, jwtService, studentEmails[i]);
+            join(classRoom, studentEmails[i]);
             SubmissionCreateDTO submission =
                     createTestSubmissionDTO(
                             studentEmails[i], studentNames[i], "학생 " + (i + 1) + "의 제출물 내용");
@@ -373,8 +400,9 @@ public class SubmissionControllerAllEndpointsTest {
                     mockMvc.perform(
                                     post(
                                                     "/api/v1/class/{classId}/submissions/assignment/{assignmentId}",
-                                                    TEST_CLASS_ID,
+                                                    testClassId,
                                                     testAssignmentId)
+                                            .header(HttpHeaders.AUTHORIZATION, token)
                                             .contentType(MediaType.APPLICATION_JSON)
                                             .content(requestJson))
                             .andExpect(status().isCreated())

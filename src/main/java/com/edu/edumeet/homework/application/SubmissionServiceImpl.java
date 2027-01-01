@@ -2,6 +2,8 @@ package com.edu.edumeet.homework.application;
 
 import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.homework.domain.Assignment;
 import com.edu.edumeet.homework.domain.Submission;
 import com.edu.edumeet.homework.domain.SubmissionStatus;
@@ -34,11 +36,12 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     @Transactional
-    public Long submitAssignment(SubmissionCreateDTO submissionCreateDTO) {
-        log.info(
-                "과제 제출 시작: assignmentId={}, classMemberEmail={}",
-                submissionCreateDTO.getAssignmentId(),
-                submissionCreateDTO.getClassMemberEmail());
+    public Long submitAssignment(SubmissionCreateDTO submissionCreateDTO, Long classId) {
+        log.info("과제 제출 시작: assignmentId={}", submissionCreateDTO.getAssignmentId());
+
+        if (!assignmentRepository.existsInClass(submissionCreateDTO.getAssignmentId(), classId)) {
+            throw new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND);
+        }
 
         // 1. 도메인 객체 생성
         Submission submission = createDtoToDomain(submissionCreateDTO);
@@ -74,14 +77,12 @@ public class SubmissionServiceImpl implements SubmissionService {
             updateStudentSubmissionStatusFiles(savedSubmission, savedStatusEntity);
 
             log.info(
-                    "StudentSubmissionStatus 업데이트 완료: assignmentId={}, studentEmail={}",
-                    submissionCreateDTO.getAssignmentId(),
-                    submissionCreateDTO.getClassMemberEmail());
+                    "StudentSubmissionStatus 업데이트 완료: assignmentId={}",
+                    submissionCreateDTO.getAssignmentId());
         } else {
             log.warn(
-                    "StudentSubmissionStatus를 찾을 수 없음: assignmentId={}, studentEmail={}",
-                    submissionCreateDTO.getAssignmentId(),
-                    submissionCreateDTO.getClassMemberEmail());
+                    "StudentSubmissionStatus를 찾을 수 없음: assignmentId={}",
+                    submissionCreateDTO.getAssignmentId());
         }
 
         log.info("과제 제출 완료: ID={}", savedSubmission.getId());

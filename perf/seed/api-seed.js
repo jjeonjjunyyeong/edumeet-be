@@ -36,7 +36,6 @@ function login(email) {
 }
 
 function createAssignments(classId, token) {
-    const ownerEmail = `owner${pad(classId, 2)}@perf.edumeet.local`;
     const ids = [];
     for (let a = 1; a <= ASSIGNMENTS_PER_CLASS; a++) {
         const res = post(
@@ -44,8 +43,6 @@ function createAssignments(classId, token) {
             {
                 title: `과제 ${pad(a, 2)}`,
                 description: `클래스 ${classId}의 ${a}번째 과제`,
-                createdByEmail: ownerEmail,
-                createdByName: `방장${pad(classId, 2)}`,
                 attachmentFiles: [],
             },
             token,
@@ -63,8 +60,6 @@ function submitAll(classId, student, assignmentIds) {
         const res = post(
             `/api/v1/class/${classId}/submissions/assignment/${assignmentId}`,
             {
-                classMemberEmail: email,
-                classMemberName: `학생${pad(student, 3)}`,
                 content: `${assignmentId}번 과제 제출`,
                 attachmentFiles: [1, 2].map((ord) => ({
                     uuid: `00000000-0000-4000-9000-${pad(assignmentId, 5)}${pad(student, 3)}${pad(ord, 4)}`,
@@ -74,7 +69,6 @@ function submitAll(classId, student, assignmentIds) {
                     fileSize: 102400,
                     contentType: 'application/pdf',
                     domain: 'submission',
-                    uploadedBy: email,
                 })),
             },
             token,

@@ -49,4 +49,11 @@ public class AssignmentDTO {
 
     @Schema(description = "수정일시", example = "2025-07-23T19:32:00")
     private LocalDateTime modDate;
+
+    public void keepStatusOf(String studentEmail) {
+        studentSubmissionStatuses =
+                studentSubmissionStatuses.stream()
+                        .filter(status -> status.getStudentEmail().equals(studentEmail))
+                        .toList();
+    }
 }

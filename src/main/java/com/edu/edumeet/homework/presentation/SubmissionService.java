@@ -64,7 +64,7 @@ public interface SubmissionService {
      * @param submissionCreateDTO 제출할 제출물 정보
      * @return 제출된 제출물의 ID
      */
-    Long submitAssignment(SubmissionCreateDTO submissionCreateDTO);
+    Long submitAssignment(SubmissionCreateDTO submissionCreateDTO, Long classId);
 
     /**
      * 제출물 조회

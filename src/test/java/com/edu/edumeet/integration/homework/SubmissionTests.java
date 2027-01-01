@@ -100,8 +100,7 @@ class SubmissionTests {
     void submitTest() throws Exception {
         Long assignmentId = createAssignment();
 
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "첫 제출", "f-1", "f-2")
-                .andExpect(status().isCreated());
+        submit(studentToken, assignmentId, "첫 제출", "f-1", "f-2").andExpect(status().isCreated());
 
         detail(assignmentId)
                 .andExpect(status().isOk())
@@ -125,10 +124,9 @@ class SubmissionTests {
     @DisplayName("같은 학생이 다시 제출해도 제출 행은 하나이고 내용은 두 번째 것이다")
     void resubmitKeepsOneRowTest() throws Exception {
         Long assignmentId = createAssignment();
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "첫 제출", "f-1", "f-2");
+        submit(studentToken, assignmentId, "첫 제출", "f-1", "f-2");
 
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "두 번째 제출", "f-3")
-                .andExpect(status().isCreated());
+        submit(studentToken, assignmentId, "두 번째 제출", "f-3").andExpect(status().isCreated());
 
         assertThat(
                         jdbcTemplate.queryForList(
@@ -143,9 +141,9 @@ class SubmissionTests {
     @DisplayName("같은 학생이 다시 제출해도 과제 상세는 200이고 파일은 두 번째 것이다")
     void resubmitDetailTest() throws Exception {
         Long assignmentId = createAssignment();
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "첫 제출", "f-1", "f-2");
+        submit(studentToken, assignmentId, "첫 제출", "f-1", "f-2");
 
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "두 번째 제출", "f-3");
+        submit(studentToken, assignmentId, "두 번째 제출", "f-3");
 
         detail(assignmentId)
                 .andExpect(status().isOk())
@@ -158,18 +156,11 @@ class SubmissionTests {
     @DisplayName("같은 학생이 다시 제출해도 학생별 과제 목록은 200이다")
     void resubmitStudentListTest() throws Exception {
         Long assignmentId = createAssignment();
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "첫 제출", "f-1", "f-2");
+        submit(studentToken, assignmentId, "첫 제출", "f-1", "f-2");
 
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "두 번째 제출", "f-3");
+        submit(studentToken, assignmentId, "두 번째 제출", "f-3");
 
-        send(
-                        studentToken,
-                        get(
-                                "/api/v1/class/"
-                                        + classId
-                                        + "/submissions/student/"
-                                        + STUDENT_EMAIL
-                                        + "/assignments"))
+        send(studentToken, get("/api/v1/class/" + classId + "/submissions/me/assignments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(assignmentId));
@@ -181,8 +172,7 @@ class SubmissionTests {
     void submissionFileRowsTest() throws Exception {
         Long assignmentId = createAssignment();
 
-        submit(studentToken, STUDENT_EMAIL, assignmentId, "첫 제출", "f-1", "f-2")
-                .andExpect(status().isCreated());
+        submit(studentToken, assignmentId, "첫 제출", "f-1", "f-2").andExpect(status().isCreated());
 
         assertThat(
                         jdbcTemplate.queryForList(
@@ -197,7 +187,7 @@ class SubmissionTests {
         Long assignmentId = createAssignment();
         join(LATE_EMAIL, lateToken);
 
-        submit(lateToken, LATE_EMAIL, assignmentId, "늦은 제출", "f-9").andExpect(status().isCreated());
+        submit(lateToken, assignmentId, "늦은 제출", "f-9").andExpect(status().isCreated());
 
         detail(assignmentId)
                 .andExpect(status().isOk())
@@ -244,6 +234,191 @@ class SubmissionTests {
                                 .isEmpty());
     }
 
+    @Test
+    @DisplayName("과제 목록과 상세에서 학생은 본인 현황만, 방장은 전체 현황을 본다")
+    void visibleStatusTest() throws Exception {
+        join(LATE_EMAIL, lateToken);
+        Long assignmentId = createAssignment();
+        submit(studentToken, assignmentId, "첫 제출", "f-1").andExpect(status().isCreated());
+        String list = "/api/v1/class/" + classId + "/assignments";
+
+        for (String url : List.of(list, list + "/" + assignmentId)) {
+            send(lateToken, get(url))
+                    .andExpect(status().isOk())
+                    .andExpect(
+                            jsonPath("$..studentSubmissionStatuses[*].studentEmail")
+                                    .value(contains(LATE_EMAIL)))
+                    .andExpect(jsonPath("$..submissionFiles[*]").isEmpty());
+            send(ownerToken, get(url))
+                    .andExpect(status().isOk())
+                    .andExpect(
+                            jsonPath("$..studentSubmissionStatuses[*].studentEmail")
+                                    .value(containsInAnyOrder(STUDENT_EMAIL, LATE_EMAIL)));
+        }
+    }
+
+    @Test
+    @DisplayName("학생은 /me로, 방장은 회원 id로 그 학생의 현황만 본다")
+    void studentStatusTest() throws Exception {
+        join(LATE_EMAIL, lateToken);
+        Long assignmentId = createAssignment();
+        submit(studentToken, assignmentId, "첫 제출", "f-1").andExpect(status().isCreated());
+        String base = "/api/v1/class/" + classId + "/submissions";
+        Long studentId = memberRepository.findByEmail(STUDENT_EMAIL).orElseThrow().getId();
+        Long ownerId = memberRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId();
+
+        for (String path : List.of("/assignments", "/assignments/" + assignmentId)) {
+            for (ResultActions result :
+                    List.of(
+                            send(studentToken, get(base + "/me" + path)),
+                            send(ownerToken, get(base + "/students/" + studentId + path)))) {
+                result.andExpect(status().isOk())
+                        .andExpect(
+                                jsonPath("$..studentSubmissionStatuses[*].studentEmail")
+                                        .value(contains(STUDENT_EMAIL)))
+                        .andExpect(
+                                jsonPath("$..studentSubmissionStatuses[*].status")
+                                        .value(contains("SUBMITTED")));
+            }
+            send(ownerToken, get(base + "/me" + path))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$..studentSubmissionStatuses[*]").isEmpty());
+            send(ownerToken, get(base + "/students/" + ownerId + path))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("CLASS_MEMBER_NOT_FOUND"));
+        }
+    }
+
+    @Test
+    @DisplayName("다른 클래스의 경로로는 과제를 조회하거나 지우거나 복원하거나 제출할 수 없다")
+    void otherClassPathTest() throws Exception {
+        Long assignmentId = createAssignment();
+        send(
+                lateToken,
+                post("/api/v1/classroom"),
+                Map.of("title", "다른 반", "description", "설명", "limit", 30, "tags", List.of()));
+        Long lateId = memberRepository.findByEmail(LATE_EMAIL).orElseThrow().getId();
+        Long otherClassId =
+                classRepository.findAllByMemberIdAndIsDeletedFalse(lateId).get(0).getId();
+        send(
+                lateToken,
+                post("/api/v1/classroom/" + otherClassId + "/invite"),
+                Map.of("emails", List.of(STUDENT_EMAIL)));
+        send(
+                studentToken,
+                patch("/api/v1/classroom/status"),
+                Map.of("classId", otherClassId, "status", InviteStatus.ACCEPTED.name()));
+        String base = "/api/v1/class/" + otherClassId;
+
+        for (ResultActions result :
+                List.of(
+                        send(lateToken, get(base + "/assignments/" + assignmentId)),
+                        send(lateToken, delete(base + "/assignments/" + assignmentId)),
+                        send(lateToken, patch(base + "/assignments/" + assignmentId + "/restore")),
+                        send(
+                                studentToken,
+                                get(base + "/submissions/me/assignments/" + assignmentId)),
+                        send(
+                                studentToken,
+                                post(base + "/submissions/assignment/" + assignmentId),
+                                Map.of(
+                                        "content",
+                                        "제출",
+                                        "attachmentFiles",
+                                        List.of(Map.of("uuid", "f-1", "fileName", "a.pdf")))))) {
+            result.andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ASSIGNMENT_NOT_FOUND"));
+        }
+
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from submission where assignment_id = ?",
+                                Long.class,
+                                assignmentId))
+                .isZero();
+        detail(assignmentId).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("지운 과제에는 제출할 수 없고 다시 지울 수도 없다")
+    void deletedAssignmentTest() throws Exception {
+        Long assignmentId = createAssignment();
+        String url = "/api/v1/class/" + classId + "/assignments/" + assignmentId;
+        send(ownerToken, delete(url)).andExpect(status().isNoContent());
+
+        submit(studentToken, assignmentId, "제출", "f-1")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ASSIGNMENT_NOT_FOUND"));
+        send(ownerToken, delete(url)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("만든 사람과 제출자, 올린 사람은 본문이 아니라 토큰의 회원으로 저장된다")
+    void identityTest() throws Exception {
+        jdbcTemplate.update("update member set nickname = '학생1' where email = ?", STUDENT_EMAIL);
+        Long assignmentId = createAssignment();
+
+        send(
+                        studentToken,
+                        post(
+                                "/api/v1/class/"
+                                        + classId
+                                        + "/submissions/assignment/"
+                                        + assignmentId),
+                        Map.of(
+                                "classMemberEmail",
+                                LATE_EMAIL,
+                                "content",
+                                "제출",
+                                "attachmentFiles",
+                                List.of(
+                                        Map.of(
+                                                "uuid",
+                                                "f-1",
+                                                "fileName",
+                                                "a.pdf",
+                                                "uploadedBy",
+                                                LATE_EMAIL))))
+                .andExpect(status().isCreated());
+
+        assertThat(
+                        jdbcTemplate.queryForMap(
+                                "select class_member_email, class_member_name from submission where assignment_id = ?",
+                                assignmentId))
+                .containsEntry("class_member_email", STUDENT_EMAIL)
+                .containsEntry("class_member_name", "학생1");
+        assertThat(
+                        jdbcTemplate.queryForList(
+                                "select uploaded_by from submission_file_upload", String.class))
+                .isNotEmpty()
+                .containsOnly(STUDENT_EMAIL);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select created_by_email from assignment where id = ?",
+                                String.class,
+                                assignmentId))
+                .isEqualTo(OWNER_EMAIL);
+    }
+
+    @Test
+    @DisplayName("과제 설명과 제출 내용이 20000자를 넘으면 400")
+    void tooLongTest() throws Exception {
+        Long assignmentId = createAssignment();
+        String tooLong = "가".repeat(20001);
+
+        send(
+                        ownerToken,
+                        post("/api/v1/class/" + classId + "/assignments"),
+                        Map.of("title", "과제", "description", tooLong))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("description"));
+        submit(studentToken, assignmentId, tooLong, "f-1")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("content"));
+        submit(studentToken, assignmentId, "가".repeat(20000), "f-1")
+                .andExpect(status().isCreated());
+    }
+
     private void join(String email, String token) throws Exception {
         send(
                 ownerToken,
@@ -260,23 +435,14 @@ class SubmissionTests {
                 send(
                                 ownerToken,
                                 post("/api/v1/class/" + classId + "/assignments"),
-                                Map.of(
-                                        "title",
-                                        "1주차 과제",
-                                        "description",
-                                        "변수 정리",
-                                        "createdByEmail",
-                                        OWNER_EMAIL,
-                                        "createdByName",
-                                        "방장"))
+                                Map.of("title", "1주차 과제", "description", "변수 정리"))
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
         return Long.valueOf(body);
     }
 
-    private ResultActions submit(
-            String token, String email, Long assignmentId, String content, String... uuids)
+    private ResultActions submit(String token, Long assignmentId, String content, String... uuids)
             throws Exception {
         List<Map<String, String>> files =
                 Arrays.stream(uuids)
@@ -285,15 +451,7 @@ class SubmissionTests {
         return send(
                 token,
                 post("/api/v1/class/" + classId + "/submissions/assignment/" + assignmentId),
-                Map.of(
-                        "classMemberEmail",
-                        email,
-                        "classMemberName",
-                        "학생",
-                        "content",
-                        content,
-                        "attachmentFiles",
-                        files));
+                Map.of("content", content, "attachmentFiles", files));
     }
 
     private ResultActions detail(Long assignmentId) throws Exception {

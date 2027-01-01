@@ -2,7 +2,6 @@ package com.edu.edumeet.homework.presentation.dto;
 
 import com.edu.edumeet.attachment.domain.Attachment;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,6 +29,5 @@ public class SubmissionCreateDTO {
     private String content;
 
     @Schema(description = "첨부파일 목록", example = "[]", required = true)
-    @NotEmpty(message = "첨부파일은 필수입니다")
     private List<Attachment> attachmentFiles;
 }

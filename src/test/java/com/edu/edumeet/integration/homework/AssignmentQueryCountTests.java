@@ -132,7 +132,7 @@ class AssignmentQueryCountTests {
                 submit(classId, assignmentId, tokens.get(i), emails.get(i));
             }
         }
-        return new Homework(classId, assignmentIds.get(0), emails.get(0), tokens.get(0));
+        return new Homework(classId, assignmentIds.get(0), tokens.get(0));
     }
 
     private String join(Long classId, String email) throws Exception {
@@ -153,15 +153,7 @@ class AssignmentQueryCountTests {
                 send(
                                 ownerToken,
                                 post("/api/v1/class/" + classId + "/assignments"),
-                                Map.of(
-                                        "title",
-                                        "1주차 과제",
-                                        "description",
-                                        "변수 정리",
-                                        "createdByEmail",
-                                        OWNER_EMAIL,
-                                        "createdByName",
-                                        "방장"))
+                                Map.of("title", "1주차 과제", "description", "변수 정리"))
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
@@ -174,10 +166,6 @@ class AssignmentQueryCountTests {
                 token,
                 post("/api/v1/class/" + classId + "/submissions/assignment/" + assignmentId),
                 Map.of(
-                        "classMemberEmail",
-                        email,
-                        "classMemberName",
-                        "학생",
                         "content",
                         "제출",
                         "attachmentFiles",
@@ -210,8 +198,7 @@ class AssignmentQueryCountTests {
         return result;
     }
 
-    private record Homework(
-            Long classId, Long assignmentId, String studentEmail, String studentToken) {
+    private record Homework(Long classId, Long assignmentId, String studentToken) {
 
         String base() {
             return "/api/v1/class/" + classId + "/assignments";
@@ -222,11 +209,7 @@ class AssignmentQueryCountTests {
         }
 
         String studentList() {
-            return "/api/v1/class/"
-                    + classId
-                    + "/submissions/student/"
-                    + studentEmail
-                    + "/assignments";
+            return "/api/v1/class/" + classId + "/submissions/me/assignments";
         }
     }
 }

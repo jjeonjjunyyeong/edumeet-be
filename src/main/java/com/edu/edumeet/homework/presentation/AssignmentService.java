@@ -148,5 +148,9 @@ public interface AssignmentService {
      *
      * @param id 복원할 과제 ID
      */
-    void restoreAssignment(Long id);
+    void restoreAssignment(Long classId, Long id);
+
+    void requireInClass(Long classId, Long id);
+
+    String getStudentEmail(Long classId, Long memberId);
 }
