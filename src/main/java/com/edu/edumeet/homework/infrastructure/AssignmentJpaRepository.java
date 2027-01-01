@@ -12,6 +12,8 @@ public interface AssignmentJpaRepository extends JpaRepository<AssignmentJpaEnti
 
     Optional<AssignmentJpaEntity> findByIdAndDeletedAtIsNull(Long id);
 
+    boolean existsByIdAndClassIdAndDeletedAtIsNull(Long id, Long classId);
+
     @Query(
             "SELECT a FROM AssignmentJpaEntity a LEFT JOIN FETCH a.attachmentFiles WHERE a.id = :id AND a.deletedAt IS NULL")
     Optional<AssignmentJpaEntity> findByIdWithAttachmentFiles(@Param("id") Long id);

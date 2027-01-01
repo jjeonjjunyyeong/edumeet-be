@@ -66,10 +66,7 @@ class RequestQueryCountTests {
         record("3", ownerToken, BOARDS + "/1/replies/hierarchical?page=1&size=10");
         record("4a", ownerToken, "/api/v1/class/1/assignments");
         record("4b", ownerToken, "/api/v1/class/1/assignments/1");
-        record(
-                "4c",
-                studentToken,
-                "/api/v1/class/1/submissions/student/" + STUDENT_EMAIL + "/assignments");
+        record("4c", studentToken, "/api/v1/class/1/submissions/me/assignments");
         record("5", ownerToken, "/api/v1/members/me");
         record("6", ownerToken, "/api/v1/members/search?keyword=ki");
     }

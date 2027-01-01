@@ -11,6 +11,8 @@ public interface AssignmentRepository {
     // ID로 과제 조회
     Optional<Assignment> findById(Long id);
 
+    boolean existsInClass(Long id, Long classId);
+
     // 클래스별 과제 조회 (최신순)
     List<Assignment> findByClassIdOrderByRegDateDesc(Long classId);
 

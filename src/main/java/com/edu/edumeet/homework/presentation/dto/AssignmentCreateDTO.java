@@ -2,8 +2,6 @@ package com.edu.edumeet.homework.presentation.dto;
 
 import com.edu.edumeet.attachment.presentation.dto.AttachmentDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,8 +17,6 @@ import lombok.NoArgsConstructor;
 public class AssignmentCreateDTO {
 
     @Schema(description = "과제 제목", example = "스프링 과제", required = true)
-    @NotEmpty(message = "과제 제목은 필수입니다")
-    @Size(min = 1, max = 200, message = "과제 제목은 1자 이상 200자 이하여야 합니다")
     private String title;
 
     @Schema(description = "과제 설명", example = "스프링 부트를 이용한 게시판 만들기")

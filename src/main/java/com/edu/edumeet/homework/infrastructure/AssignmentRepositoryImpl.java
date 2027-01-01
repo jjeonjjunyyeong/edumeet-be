@@ -190,6 +190,11 @@ public class AssignmentRepositoryImpl implements AssignmentRepository {
     }
 
     @Override
+    public boolean existsInClass(Long id, Long classId) {
+        return assignmentJpaRepository.existsByIdAndClassIdAndDeletedAtIsNull(id, classId);
+    }
+
+    @Override
     public List<Assignment> findByClassIdOrderByRegDateDesc(Long classId) {
         log.debug("클래스별 과제 조회 시작: classId={}", classId);
 

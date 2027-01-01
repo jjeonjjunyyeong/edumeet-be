@@ -17,6 +17,9 @@ import com.edu.edumeet.classroom.domain.ClassRoom;
 import com.edu.edumeet.classroom.repository.ClassMemberRepository;
 import com.edu.edumeet.classroom.repository.ClassRepository;
 import com.edu.edumeet.config.jwt.JwtService;
+import com.edu.edumeet.homework.domain.Assignment;
+import com.edu.edumeet.homework.infrastructure.AssignmentJpaEntity;
+import com.edu.edumeet.homework.infrastructure.AssignmentJpaRepository;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaEntity;
@@ -202,7 +205,62 @@ class ClassPermissionTests {
                             "",
                             403,
                             204,
-                            204));
+                            204),
+                    new Permission("GET /api/v1/class/{classId}/assignments", "", 403, 200, 200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/assignments/{assignmentId}",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/assignments",
+                            "{\"title\": \"과제\"}",
+                            403,
+                            403,
+                            201),
+                    new Permission(
+                            "DELETE /api/v1/class/{classId}/assignments/{assignmentId}",
+                            "",
+                            403,
+                            403,
+                            204),
+                    new Permission(
+                            "PATCH /api/v1/class/{classId}/assignments/{deletedAssignmentId}/restore",
+                            "",
+                            403,
+                            403,
+                            200),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/submissions/assignment/{assignmentId}",
+                            "{\"attachmentFiles\": [{\"uuid\": \"u\", \"fileName\": \"a.pdf\"}]}",
+                            403,
+                            201,
+                            403),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/submissions/me/assignments",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/submissions/me/assignments/{assignmentId}",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/submissions/students/{memberId}/assignments",
+                            "",
+                            403,
+                            403,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/submissions/students/{memberId}/assignments/{assignmentId}",
+                            "",
+                            403,
+                            403,
+                            200));
 
     private static final List<Permission> STUDENT_OWN =
             PERMISSIONS.stream()
@@ -211,7 +269,7 @@ class ClassPermissionTests {
                                     permission
                                             .endpoint()
                                             .matches(
-                                                    "(PUT|DELETE) .*/\\{(boardId|replyId)}|PATCH .*/restore"))
+                                                    "(PUT|DELETE) .*/\\{(boardId|replyId)}|PATCH .*/\\{deletedBoardId}/restore"))
                     .toList();
 
     @Autowired private WebApplicationContext webApplicationContext;
@@ -230,6 +288,8 @@ class ClassPermissionTests {
 
     @Autowired private ReplyJpaRepository replyRepository;
 
+    @Autowired private AssignmentJpaRepository assignmentRepository;
+
     @Autowired private EntityManager entityManager;
 
     private MockMvc mockMvc;
@@ -244,6 +304,8 @@ class ClassPermissionTests {
     private BoardJpaEntity board;
     private BoardJpaEntity deletedBoard;
     private Long replyId;
+    private Long assignmentId;
+    private Long deletedAssignmentId;
 
     @BeforeEach
     void setUp() {
@@ -275,6 +337,10 @@ class ClassPermissionTests {
         board = saveStudentBoard();
         deletedBoard = saveStudentBoard();
         deletedBoard.markDeleted();
+        assignmentId = saveAssignment().getId();
+        AssignmentJpaEntity deletedAssignment = saveAssignment();
+        deletedAssignment.delete();
+        deletedAssignmentId = deletedAssignment.getId();
         replyId =
                 replyRepository
                         .save(
@@ -335,6 +401,16 @@ class ClassPermissionTests {
         }
     }
 
+    private AssignmentJpaEntity saveAssignment() {
+        return assignmentRepository.save(
+                AssignmentJpaEntity.fromDomain(
+                        Assignment.builder()
+                                .title("1주차 과제")
+                                .classId(classRoom.getId())
+                                .createdByEmail(OWNER_EMAIL)
+                                .build()));
+    }
+
     private BoardJpaEntity saveStudentBoard() {
         return boardRepository.save(
                 BoardJpaEntity.fromDomain(
@@ -366,7 +442,9 @@ class ClassPermissionTests {
                         .replace("{categoryId}", categoryId.toString())
                         .replace("{boardId}", board.getId().toString())
                         .replace("{deletedBoardId}", deletedBoard.getId().toString())
-                        .replace("{replyId}", replyId.toString());
+                        .replace("{replyId}", replyId.toString())
+                        .replace("{assignmentId}", assignmentId.toString())
+                        .replace("{deletedAssignmentId}", deletedAssignmentId.toString());
         return mockMvc.perform(
                 request(HttpMethod.valueOf(endpoint[0]), path)
                         .header(HttpHeaders.AUTHORIZATION, token)

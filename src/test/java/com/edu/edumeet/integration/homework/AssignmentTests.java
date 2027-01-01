@@ -133,10 +133,7 @@ class AssignmentTests {
     }
 
     private String studentDetailUrl(Long assignmentId) {
-        return "/api/v1/class/"
-                + classId
-                + "/submissions/student/student@edumeet.test/assignment/"
-                + assignmentId;
+        return "/api/v1/class/" + classId + "/submissions/me/assignments/" + assignmentId;
     }
 
     private Long createDeletedAssignment() throws Exception {
@@ -149,15 +146,7 @@ class AssignmentTests {
         String body =
                 send(
                                 post("/api/v1/class/" + classId + "/assignments"),
-                                Map.of(
-                                        "title",
-                                        "1주차 과제",
-                                        "description",
-                                        "변수 정리",
-                                        "createdByEmail",
-                                        OWNER_EMAIL,
-                                        "createdByName",
-                                        "방장"))
+                                Map.of("title", "1주차 과제", "description", "변수 정리"))
                         .andExpect(status().isCreated())
                         .andReturn()
                         .getResponse()

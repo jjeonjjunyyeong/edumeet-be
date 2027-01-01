@@ -98,7 +98,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     @Override
     public List<AssignmentDTO> getAssignmentsByClassIdWithUserStatus(
             Long classId, String userEmail) {
-        log.debug("클래스별 과제 목록 조회 (사용자 제출 상태 포함): classId={}, userEmail={}", classId, userEmail);
+        log.debug("클래스별 과제 목록 조회 (사용자 제출 상태 포함): classId={}", classId);
 
         List<Assignment> assignments =
                 assignmentRepository.findByClassIdOrderByRegDateDesc(classId);
@@ -263,16 +263,33 @@ public class AssignmentServiceImpl implements AssignmentService {
 
     @Override
     @Transactional
-    public void restoreAssignment(Long id) {
+    public void restoreAssignment(Long classId, Long id) {
         log.info("과제 복원 시작: ID={}", id);
 
         assignmentRepository
                 .findByIdIncludeDeleted(id)
+                .filter(assignment -> assignment.getClassId().equals(classId))
                 .orElseThrow(() -> new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND));
         if (!assignmentRepository.restoreById(id)) {
             throw new EduMeetException(ErrorCode.ASSIGNMENT_NOT_DELETED);
         }
 
         log.info("과제 복원 완료: ID={}", id);
+    }
+
+    @Override
+    public void requireInClass(Long classId, Long id) {
+        if (!assignmentRepository.existsInClass(id, classId)) {
+            throw new EduMeetException(ErrorCode.ASSIGNMENT_NOT_FOUND);
+        }
+    }
+
+    @Override
+    public String getStudentEmail(Long classId, Long memberId) {
+        return classMemberRepository
+                .findByClassRoomIdAndMemberId(classId, memberId)
+                .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_MEMBER_NOT_FOUND))
+                .getMember()
+                .getEmail();
     }
 }

@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.edu.edumeet.attachment.domain.Attachment;
 import com.edu.edumeet.attachment.presentation.dto.AttachmentAdapter;
+import com.edu.edumeet.classroom.domain.ClassRoom;
+import com.edu.edumeet.classroom.repository.ClassRepository;
 import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.homework.infrastructure.AssignmentJpaRepository;
 import com.edu.edumeet.homework.presentation.AssignmentController;
@@ -61,6 +63,8 @@ public class AssignmentControllerAllEndpointsTest {
 
     @Autowired private JwtService jwtService;
 
+    @Autowired private ClassRepository classRepository;
+
     private Long testClassId;
     private Long testAssignmentId;
     private AssignmentDTO testAssignmentDTO;
@@ -80,7 +84,17 @@ public class AssignmentControllerAllEndpointsTest {
         // 기존 데이터 정리
         assignmentJpaRepository.deleteAll();
 
-        testClassId = 1L;
+        testClassId =
+                classRepository
+                        .save(
+                                ClassRoom.builder()
+                                        .member(
+                                                memberRepository
+                                                        .findByEmail("mockmvc@edumeet.test")
+                                                        .orElseThrow())
+                                        .title("자바 기초")
+                                        .build())
+                        .getId();
 
         // 테스트용 과제 생성 (수정/삭제 테스트용)
         AssignmentCreateDTO createDTO =
@@ -151,7 +165,7 @@ public class AssignmentControllerAllEndpointsTest {
         AssignmentDTO savedAssignment = assignmentService.getAssignment(createdAssignmentId);
         assertThat(savedAssignment).isNotNull();
         assertThat(savedAssignment.getTitle()).isEqualTo("Spring Boot 과제");
-        assertThat(savedAssignment.getCreatedByName()).isEqualTo("김선생");
+        assertThat(savedAssignment.getCreatedByName()).isEqualTo("tester");
 
         log.info("[DEBUG_LOG] 파일이 포함된 과제 생성 테스트 성공!");
         log.info("=== 파일이 포함된 과제 생성 테스트 완료 ===");

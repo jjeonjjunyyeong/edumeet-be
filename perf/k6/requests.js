@@ -23,7 +23,7 @@ export const PATHS = {
     '3': () => `${CLASS}/boards/1/replies/hierarchical?page=1&size=10`,
     '4a': () => `${CLASS}/assignments`,
     '4b': () => `${CLASS}/assignments/1`,
-    '4c': () => `${CLASS}/submissions/student/${STUDENT}/assignments`,
+    '4c': () => `${CLASS}/submissions/me/assignments`,
     '5': () => '/api/v1/members/me',
     '6': () => '/api/v1/members/search?keyword=ki',
 };

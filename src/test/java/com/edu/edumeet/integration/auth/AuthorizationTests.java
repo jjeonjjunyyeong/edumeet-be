@@ -167,7 +167,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#61 과제 생성에 방장 검사가 없다")
     @DisplayName("학생은 과제를 만들 수 없다")
     void studentCreateAssignmentTest() throws Exception {
         createAssignment(studentToken).andExpect(status().isForbidden());
@@ -317,7 +316,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#63 본문의 classMemberEmail을 그대로 믿는다")
     @DisplayName("본문의 classMemberEmail에 다른 학생을 적어도 요청한 학생의 제출로 기록된다")
     void forgedSubmitterTest() throws Exception {
         Long assignmentId = readAssignmentId(createAssignment(ownerToken));
@@ -331,8 +329,7 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#63 경로의 이메일을 그대로 믿는다")
-    @DisplayName("학생은 경로에 다른 학생의 이메일을 넣어 그 학생의 제출을 조회할 수 없다")
+    @DisplayName("학생은 경로에 다른 학생의 회원 id를 넣어 그 학생의 제출을 조회할 수 없다")
     void othersSubmissionsByPathTest() throws Exception {
         Long assignmentId = readAssignmentId(createAssignment(ownerToken));
         submit(otherToken, OTHER_EMAIL, assignmentId);
@@ -342,8 +339,11 @@ class AuthorizationTests {
                         get(
                                 "/api/v1/class/"
                                         + classId
-                                        + "/submissions/student/"
-                                        + OTHER_EMAIL
+                                        + "/submissions/students/"
+                                        + memberRepository
+                                                .findByEmail(OTHER_EMAIL)
+                                                .orElseThrow()
+                                                .getId()
                                         + "/assignments"))
                 .andExpect(status().isForbidden());
     }
@@ -451,7 +451,7 @@ class AuthorizationTests {
                         "content",
                         "제출",
                         "attachmentFiles",
-                        List.of()));
+                        List.of(Map.of("uuid", "f-1", "fileName", "a.pdf"))));
     }
 
     private String statusOf(String email) {

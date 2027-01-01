@@ -21,6 +21,11 @@ public class ClassAuthorization {
                 || classMemberRepository.existsByClassRoomIdAndMemberId(classId, memberId);
     }
 
+    public boolean isStudent(Long classId, Long memberId) {
+        return !isOwner(classId, memberId)
+                && classMemberRepository.existsByClassRoomIdAndMemberId(classId, memberId);
+    }
+
     public boolean isOwner(Long classId, Long memberId) {
         ClassRoom classRoom =
                 classRepository
