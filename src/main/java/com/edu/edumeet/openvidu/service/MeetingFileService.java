@@ -1,6 +1,6 @@
 package com.edu.edumeet.openvidu.service;
 
-import com.edu.edumeet.classroom.repository.ClassMemberRepository;
+import com.edu.edumeet.classroom.service.ClassAuthorization;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.openvidu.domain.Meeting;
@@ -12,6 +12,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeetingFileService {
 
     private final MeetingRepository meetingRepository;
-    private final ClassMemberRepository classMemberRepository;
+    private final ClassAuthorization classAuthorization;
     private final S3Downloader s3Downloader;
 
     /** 미팅 녹화 파일 다운로드 */
@@ -115,19 +116,8 @@ public class MeetingFileService {
                         .findById(meetingId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.MEETING_NOT_FOUND));
 
-        // 권한 확인: 클래스 생성자이거나 클래스 멤버여야 함
-        Long classRoomId = meeting.getClassRoom().getId();
-
-        // 클래스 생성자인지 확인
-        if (meeting.getClassRoom().getMember().getId().equals(memberId)) {
-            return meeting;
-        }
-
-        // 클래스 멤버인지 확인
-        boolean isMember =
-                classMemberRepository.existsByClassRoomIdAndMemberId(classRoomId, memberId);
-        if (!isMember) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
+        if (!classAuthorization.isMember(meeting.getClassRoom().getId(), memberId)) {
+            throw new AccessDeniedException("클래스 멤버가 아니다");
         }
 
         return meeting;

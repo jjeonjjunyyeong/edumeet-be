@@ -1,12 +1,10 @@
 package com.edu.edumeet.openvidu.service;
 
 import com.edu.edumeet.classroom.domain.ClassRoom;
-import com.edu.edumeet.classroom.repository.ClassMemberRepository;
 import com.edu.edumeet.classroom.repository.ClassRepository;
+import com.edu.edumeet.classroom.service.ClassAuthorization;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
-import com.edu.edumeet.member.domain.Member;
-import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.openvidu.domain.Meeting;
 import com.edu.edumeet.openvidu.dto.request.MeetingCreateRequestDto;
 import com.edu.edumeet.openvidu.dto.response.ClassMeetingInfoResponseDto;
@@ -24,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
@@ -36,8 +35,7 @@ public class OpenviduService {
 
     private final MeetingRepository meetingRepository;
     private final ClassRepository classRepository;
-    private final ClassMemberRepository classMemberRepository;
-    private final MemberRepository memberRepository;
+    private final ClassAuthorization classAuthorization;
 
     // OpenVidu 인증 정보 (application.properties에 추가)
     @Value("${openvidu.livekit.api.key}")
@@ -65,7 +63,7 @@ public class OpenviduService {
 
             String jwt = token.toJwt();
 
-            log.info("Token created for participant: {} in room: {}", participantName, roomName);
+            log.info("Token created for room: {}", roomName);
 
             Map<String, Object> response = new HashMap<>();
             response.put("token", jwt);
@@ -107,11 +105,9 @@ public class OpenviduService {
         }
     }
 
-    public MeetingCreateResponseDto create(
-            Long memberId, MeetingCreateRequestDto meetingCreateRequestDto) {
+    public MeetingCreateResponseDto create(MeetingCreateRequestDto meetingCreateRequestDto) {
         log.info(
-                "미팅 생성 시작 - memberId: {}, classId: {}, title: {}",
-                memberId,
+                "미팅 생성 시작 - classId: {}, title: {}",
                 meetingCreateRequestDto.getClassId(),
                 meetingCreateRequestDto.getTitle());
 
@@ -124,18 +120,6 @@ public class OpenviduService {
                 "클래스 조회 완료 - classId: {}, classOwnerId: {}",
                 classRoom.getId(),
                 classRoom.getMember().getId());
-
-        // 수업 생성자 또는 참여자인지 확인
-        boolean isCreator = classRoom.getMember().getId().equals(memberId);
-        boolean isParticipant =
-                classMemberRepository.existsByClassRoomIdAndMemberId(
-                        meetingCreateRequestDto.getClassId(), memberId);
-
-        log.info("권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
-
-        if (!isCreator && !isParticipant) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
-        }
 
         Meeting meeting =
                 Meeting.builder()
@@ -156,39 +140,21 @@ public class OpenviduService {
     }
 
     @Transactional
-    public void endMeeting(String email, Long meetingId) {
+    public void endMeeting(Long memberId, Long meetingId) {
         Meeting meeting =
                 meetingRepository
                         .findById(meetingId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.MEETING_NOT_FOUND));
 
+        if (!classAuthorization.isOwner(meeting.getClassRoom().getId(), memberId)) {
+            throw new AccessDeniedException("방장이 아니다");
+        }
+
         meeting.endNow();
     }
 
-    public List<ClassMeetingInfoResponseDto> getMeetingList(String email, Long classId) {
-        log.info("미팅 목록 조회 시작 - email: {}, classId: {}", email, classId);
-
-        ClassRoom classRoom =
-                classRepository
-                        .findById(classId)
-                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
-
-        // 사용자 ID 조회
-        Member member =
-                memberRepository
-                        .findByEmail(email)
-                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
-
-        // 수업 생성자 또는 참여자인지 확인
-        boolean isCreator = classRoom.getMember().getEmail().equals(email);
-        boolean isParticipant =
-                classMemberRepository.existsByClassRoomIdAndMemberId(classId, member.getId());
-
-        log.info("권한 확인 - isCreator: {}, isParticipant: {}", isCreator, isParticipant);
-
-        if (!isCreator && !isParticipant) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
-        }
+    public List<ClassMeetingInfoResponseDto> getMeetingList(Long classId) {
+        log.info("미팅 목록 조회 시작 - classId: {}", classId);
 
         List<ClassMeetingInfoResponseDto> meetings =
                 meetingRepository.findAllSortedByNullFirst(classId).stream()

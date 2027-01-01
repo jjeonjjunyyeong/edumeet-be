@@ -51,6 +51,8 @@ springdoc:
 edumeet:
   upload:
     path: ${UPLOAD_PATH}
+  summary:
+    service-key: ${SUMMARY_SERVICE_KEY}
 
 front:
   url: ${FRONT_URL}
