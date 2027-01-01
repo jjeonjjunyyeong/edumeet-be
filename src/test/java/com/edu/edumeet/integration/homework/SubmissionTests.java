@@ -225,8 +225,14 @@ class SubmissionTests {
 
         send(
                 ownerToken,
-                delete("/api/v1/classroom/eviction"),
-                Map.of("classId", classId, "email", STUDENT_EMAIL));
+                delete(
+                        "/api/v1/classroom/"
+                                + classId
+                                + "/members/"
+                                + memberRepository
+                                        .findByEmail(STUDENT_EMAIL)
+                                        .orElseThrow()
+                                        .getId()));
 
         detail(assignmentId)
                 .andExpect(status().isOk())

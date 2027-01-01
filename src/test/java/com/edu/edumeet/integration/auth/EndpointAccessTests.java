@@ -62,7 +62,7 @@ class EndpointAccessTests {
                     "DELETE /api/v1/classroom/{classId}",
                     "POST /api/v1/classroom/{classId}/invite",
                     "GET /api/v1/classroom/{classId}/members",
-                    "DELETE /api/v1/classroom/eviction",
+                    "DELETE /api/v1/classroom/{classId}/members/{memberId}",
                     "POST /api/v1/classroom/thumbnail",
                     "DELETE /api/v1/classroom/thumbnail/{uuid}",
                     "GET /api/v1/classroom/thumbnail/debug/storage",

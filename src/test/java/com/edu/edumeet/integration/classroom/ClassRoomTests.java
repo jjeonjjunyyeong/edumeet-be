@@ -87,11 +87,13 @@ class ClassRoomTests {
     @Test
     @DisplayName("클래스를 개설하면 방장, 제목, 인원 제한, 태그가 저장된다")
     void createTest() throws Exception {
-        send(ownerToken, post(BASE), createBody()).andExpect(status().isCreated());
+        ResultActions result =
+                send(ownerToken, post(BASE), createBody()).andExpect(status().isCreated());
 
         List<ClassRoom> classRooms = classRepository.findAllByMemberIdAndIsDeletedFalse(ownerId);
         assertThat(classRooms).hasSize(1);
         ClassRoom classRoom = classRooms.get(0);
+        result.andExpect(jsonPath("$.classId").value(classRoom.getId()));
         assertThat(classRoom.getMember().getId()).isEqualTo(ownerId);
         assertThat(classRoom.getTitle()).isEqualTo("자바 기초");
         assertThat(classRoom.getDescription()).isEqualTo("입문 강의");
@@ -174,6 +176,7 @@ class ClassRoomTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].email").value(OWNER_EMAIL))
+                .andExpect(jsonPath("$[1].memberId").value(studentId))
                 .andExpect(jsonPath("$[1].email").value(STUDENT_EMAIL));
     }
 
@@ -183,7 +186,7 @@ class ClassRoomTests {
         Long classId = createClass();
         join(classId);
 
-        evict(classId).andExpect(status().isOk());
+        evict(classId).andExpect(status().isNoContent());
 
         assertThat(classMemberRepository.existsByClassRoomIdAndMemberId(classId, studentId))
                 .isFalse();
@@ -194,7 +197,7 @@ class ClassRoomTests {
     void deleteTest() throws Exception {
         Long classId = createClass();
 
-        deleteClass(classId).andExpect(status().isOk());
+        deleteClass(classId).andExpect(status().isNoContent());
 
         assertThat(classRepository.findById(classId).orElseThrow().getIsDeleted()).isTrue();
         send(ownerToken, get(BASE))
@@ -237,7 +240,6 @@ class ClassRoomTests {
     }
 
     @Test
-    @Disabled("#10 학생 초대가 삭제된 반을 거르지 않는다")
     @DisplayName("삭제된 반에 학생을 초대하면 404이고 초대가 생기지 않는다")
     void inviteToDeletedClassTest() throws Exception {
         Long classId = createClass();
@@ -335,10 +337,7 @@ class ClassRoomTests {
                         Map.of("emails", List.of(OWNER_EMAIL)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-        send(
-                        studentToken,
-                        delete(BASE + "/eviction"),
-                        Map.of("classId", classId, "email", STUDENT_EMAIL))
+        send(studentToken, delete(BASE + "/" + classId + "/members/" + studentId))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         send(studentToken, delete(BASE + "/" + classId))
@@ -384,12 +383,39 @@ class ClassRoomTests {
     void evictOwnerTest() throws Exception {
         Long classId = createClass();
 
-        send(
-                        ownerToken,
-                        delete(BASE + "/eviction"),
-                        Map.of("classId", classId, "email", OWNER_EMAIL))
+        send(ownerToken, delete(BASE + "/" + classId + "/members/" + ownerId))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CANNOT_EVICT_OWNER"));
+    }
+
+    @Test
+    @DisplayName("255자를 넘는 제목이나 태그로 개설하면 400이고 클래스가 생기지 않는다")
+    void createTooLongTest() throws Exception {
+        String tooLong = "가".repeat(256);
+
+        send(ownerToken, post(BASE), Map.of("title", tooLong, "limit", 30))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[0].field").value("title"));
+        send(
+                        ownerToken,
+                        post(BASE),
+                        Map.of("title", "자바 기초", "limit", 30, "tags", List.of("자바", tooLong)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("tags[1]"));
+
+        assertThat(classRepository.findAllByMemberIdAndIsDeletedFalse(ownerId)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("이메일 목록 없이 초대하면 400")
+    void inviteWithoutEmailsTest() throws Exception {
+        Long classId = createClass();
+
+        send(ownerToken, post(BASE + "/" + classId + "/invite"), Map.of())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[0].field").value("emails"));
     }
 
     private Long createClass() throws Exception {
@@ -422,10 +448,7 @@ class ClassRoomTests {
     }
 
     private ResultActions evict(Long classId) throws Exception {
-        return send(
-                ownerToken,
-                delete(BASE + "/eviction"),
-                Map.of("classId", classId, "email", STUDENT_EMAIL));
+        return send(ownerToken, delete(BASE + "/" + classId + "/members/" + studentId));
     }
 
     private ResultActions deleteClass(Long classId) throws Exception {

@@ -3,22 +3,21 @@ package com.edu.edumeet.classroom.service;
 import com.edu.edumeet.classroom.domain.*;
 import com.edu.edumeet.classroom.dto.request.ClassCreateRequestDto;
 import com.edu.edumeet.classroom.dto.request.ClassStatusChangeRequestDto;
-import com.edu.edumeet.classroom.dto.request.EvictionRequestDto;
 import com.edu.edumeet.classroom.dto.response.ClassInfoResponseDto;
+import com.edu.edumeet.classroom.dto.response.ClassMemberResponse;
 import com.edu.edumeet.classroom.dto.response.ThumbnailUploadResultDto;
 import com.edu.edumeet.classroom.repository.*;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
 import com.edu.edumeet.member.domain.Member;
-import com.edu.edumeet.member.dto.response.SignupResponseDto;
 import com.edu.edumeet.member.repository.MemberRepository;
-import jakarta.transaction.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -33,7 +32,7 @@ public class ClassService {
 
     /** 클래스 생성 (썸네일 정보 포함) */
     @Transactional
-    public void create(Long memberId, ClassCreateRequestDto classCreateRequestDto) {
+    public Long create(Long memberId, ClassCreateRequestDto classCreateRequestDto) {
         Member member = getMemberOrThrow(memberId);
 
         // 1. 썸네일 정보 조회 (UUID가 있는 경우)
@@ -85,6 +84,8 @@ public class ClassService {
                 savedClassRoom.getId(),
                 savedClassRoom.getTitle(),
                 savedClassRoom.hasThumbnail());
+
+        return savedClassRoom.getId();
     }
 
     private ClassRoom saveClassRoom(ClassCreateRequestDto classCreateRequestDto, Member member) {
@@ -180,15 +181,11 @@ public class ClassService {
     }
 
     @Transactional
-    public void delete(Long memberId, Long classRoomId) {
+    public void delete(Long classRoomId) {
         ClassRoom classRoom =
                 classRepository
                         .findById(classRoomId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
-
-        if (!classRoom.getMember().getId().equals(memberId)) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
-        }
 
         classRoom.markAsDeleted();
 
@@ -199,15 +196,11 @@ public class ClassService {
     }
 
     // 나머지 메서드들은 기존과 동일...
-    public void inviteStudents(Long classId, Long memberId, List<String> emails) {
+    public void inviteStudents(Long classId, List<String> emails) {
         ClassRoom classRoom =
                 classRepository
                         .findById(classId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
-
-        if (!classRoom.getMember().getId().equals(memberId)) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
-        }
 
         for (String email : emails) {
             Member invitee =
@@ -285,66 +278,31 @@ public class ClassService {
         }
     }
 
-    public List<SignupResponseDto> getClassMembers(Long memberId, Long classId) {
+    public List<ClassMemberResponse> getClassMembers(Long classId) {
         ClassRoom classRoom =
                 classRepository
                         .findByIdAndIsDeletedFalse(classId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
 
-        boolean isMember =
-                classMemberRepository.existsByClassRoomIdAndMemberId(classId, memberId)
-                        || classRoom.getMember().getId().equals(memberId);
-        if (!isMember) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
-        }
-
         List<ClassMember> classMembers = classMemberRepository.findAllByClassRoomId(classId);
         Member owner = classRoom.getMember();
-        List<SignupResponseDto> result = new ArrayList<>();
+        List<ClassMemberResponse> result = new ArrayList<>();
 
-        result.add(
-                SignupResponseDto.builder()
-                        .email(owner.getEmail())
-                        .nickname(owner.getNickname())
-                        .build());
+        result.add(ClassMemberResponse.from(owner));
 
         result.addAll(
                 classMembers.stream()
                         .map(ClassMember::getMember)
                         .filter(member -> !member.getId().equals(owner.getId()))
-                        .map(
-                                member ->
-                                        SignupResponseDto.builder()
-                                                .email(member.getEmail())
-                                                .nickname(member.getNickname())
-                                                .build())
+                        .map(ClassMemberResponse::from)
                         .toList());
 
         return result;
     }
 
     @Transactional
-    public void evictStudent(Long requesterId, EvictionRequestDto evictionRequestDto) {
-        Long classId = evictionRequestDto.getClassId();
-        String email = evictionRequestDto.getEmail();
-
-        Member memberEntity =
-                memberRepository
-                        .findByEmail(email)
-                        .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
-
-        Long studentId = memberEntity.getId();
-
-        ClassRoom classRoom =
-                classRepository
-                        .findByIdAndIsDeletedFalse(classId)
-                        .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
-
-        if (!classRoom.getMember().getId().equals(requesterId)) {
-            throw new EduMeetException(ErrorCode.FORBIDDEN);
-        }
-
-        if (requesterId.equals(studentId)) {
+    public void evictStudent(Long ownerId, Long classId, Long studentId) {
+        if (ownerId.equals(studentId)) {
             throw new EduMeetException(ErrorCode.CANNOT_EVICT_OWNER);
         }
 

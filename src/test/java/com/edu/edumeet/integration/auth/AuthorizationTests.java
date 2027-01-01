@@ -138,7 +138,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#61 클래스 상세에 멤버 검사가 없다")
     @DisplayName("비멤버는 클래스 상세를 조회할 수 없다")
     void outsiderClassDetailTest() throws Exception {
         send(outsiderToken, get("/api/v1/classroom/" + classId)).andExpect(status().isForbidden());

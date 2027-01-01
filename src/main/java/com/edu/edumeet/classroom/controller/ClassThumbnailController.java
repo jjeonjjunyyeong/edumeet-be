@@ -2,9 +2,12 @@ package com.edu.edumeet.classroom.controller;
 
 import com.edu.edumeet.attachment.presentation.dto.AttachmentUploadDTO;
 import com.edu.edumeet.classroom.service.ClassThumbnailService;
+import com.edu.edumeet.exception.EduMeetException;
+import com.edu.edumeet.exception.ErrorCode;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,26 +26,24 @@ public class ClassThumbnailController {
         log.info("클래스 썸네일 업로드 요청: {}", attachmentUploadDTO);
 
         if (attachmentUploadDTO.getFiles() == null || attachmentUploadDTO.getFiles().isEmpty()) {
-            return ResponseEntity.badRequest().build();
+            throw new EduMeetException(ErrorCode.INVALID_INPUT);
         }
 
         com.edu.edumeet.classroom.dto.response.ThumbnailUploadResultDto result =
                 classThumbnailService.uploadThumbnail(attachmentUploadDTO.getFiles().get(0));
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
     @DeleteMapping("/{uuid}")
-    public ResponseEntity<String> deleteThumbnail(@PathVariable String uuid) {
+    public ResponseEntity<Void> deleteThumbnail(@PathVariable String uuid) {
         log.info("썸네일 삭제 요청: {}", uuid);
 
-        boolean deleted = classThumbnailService.deleteThumbnail(uuid);
-
-        if (deleted) {
-            return ResponseEntity.ok("썸네일이 성공적으로 삭제되었습니다.");
-        } else {
-            return ResponseEntity.badRequest().body("썸네일 삭제에 실패했습니다.");
+        if (!classThumbnailService.deleteThumbnail(uuid)) {
+            throw new EduMeetException(ErrorCode.NOT_FOUND);
         }
+
+        return ResponseEntity.noContent().build();
     }
 
     // 디버깅용: 임시 저장소 상태 확인
