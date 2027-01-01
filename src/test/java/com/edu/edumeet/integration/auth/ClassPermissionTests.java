@@ -1,10 +1,17 @@
 package com.edu.edumeet.integration.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.edu.edumeet.board.domain.Board;
+import com.edu.edumeet.board.domain.BoardCategory;
+import com.edu.edumeet.board.infrastructure.BoardCategoryJpaEntity;
+import com.edu.edumeet.board.infrastructure.BoardCategoryJpaRepository;
+import com.edu.edumeet.board.infrastructure.BoardJpaEntity;
+import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
 import com.edu.edumeet.classroom.domain.ClassMember;
 import com.edu.edumeet.classroom.domain.ClassRoom;
 import com.edu.edumeet.classroom.repository.ClassMemberRepository;
@@ -12,11 +19,14 @@ import com.edu.edumeet.classroom.repository.ClassRepository;
 import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.repository.MemberRepository;
+import com.edu.edumeet.reply.infrastructure.ReplyJpaEntity;
+import com.edu.edumeet.reply.infrastructure.ReplyJpaRepository;
 import com.edu.edumeet.support.TestTokens;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +68,151 @@ class ClassPermissionTests {
                             "",
                             403,
                             403,
+                            204),
+                    new Permission("GET /api/classes/{classId}/categories", "", 403, 200, 200),
+                    new Permission(
+                            "GET /api/classes/{classId}/categories/roots", "", 403, 200, 200),
+                    new Permission(
+                            "GET /api/classes/{classId}/categories/{categoryId}/subcategories",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/classes/{classId}/categories/{categoryId}",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "POST /api/classes/{classId}/categories",
+                            "{\"categoryName\": \"공지\"}",
+                            403,
+                            403,
+                            201),
+                    new Permission(
+                            "PUT /api/classes/{classId}/categories/{categoryId}",
+                            "{\"categoryName\": \"공지\"}",
+                            403,
+                            403,
+                            200),
+                    new Permission(
+                            "DELETE /api/classes/{classId}/categories/{categoryId}",
+                            "",
+                            403,
+                            403,
+                            204),
+                    new Permission(
+                            "PATCH /api/classes/{classId}/categories/{categoryId}/move",
+                            "",
+                            403,
+                            403,
+                            200),
+                    new Permission(
+                            "PATCH /api/classes/{classId}/categories/{categoryId}/active?isActive=false",
+                            "",
+                            403,
+                            403,
+                            200),
+                    new Permission(
+                            "PATCH /api/classes/{classId}/categories/{categoryId}/threshold?threshold=3",
+                            "",
+                            403,
+                            403,
+                            200),
+                    new Permission("GET /api/v1/class/{classId}/boards", "", 403, 200, 200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/boards/{boardId}", "", 403, 200, 200),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/boards",
+                            "{\"title\": \"글\", \"content\": \"내용\"}",
+                            403,
+                            201,
+                            201),
+                    new Permission(
+                            "PUT /api/v1/class/{classId}/boards/{boardId}",
+                            "{\"title\": \"글\", \"content\": \"내용\"}",
+                            403,
+                            200,
+                            403),
+                    new Permission(
+                            "DELETE /api/v1/class/{classId}/boards/{boardId}", "", 403, 204, 204),
+                    new Permission(
+                            "PATCH /api/v1/class/{classId}/boards/{deletedBoardId}/restore",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/boards/{boardId}/favorite",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/boards/{boardId}/dislike",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/boards/{boardId}/replies",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/boards/{boardId}/replies/hierarchical",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/boards/{boardId}/replies/{replyId}",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "GET /api/v1/class/{classId}/boards/{boardId}/replies/{replyId}/children",
+                            "",
+                            403,
+                            200,
+                            200),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/boards/{boardId}/replies",
+                            "{\"replyText\": \"댓글\"}",
+                            403,
+                            201,
+                            201),
+                    new Permission(
+                            "POST /api/v1/class/{classId}/boards/{boardId}/replies/{replyId}/reply",
+                            "{\"replyText\": \"댓글\"}",
+                            403,
+                            201,
+                            201),
+                    new Permission(
+                            "PUT /api/v1/class/{classId}/boards/{boardId}/replies/{replyId}",
+                            "{\"replyText\": \"댓글\"}",
+                            403,
+                            200,
+                            403),
+                    new Permission(
+                            "DELETE /api/v1/class/{classId}/boards/{boardId}/replies/{replyId}",
+                            "",
+                            403,
+                            204,
                             204));
+
+    private static final List<Permission> STUDENT_OWN =
+            PERMISSIONS.stream()
+                    .filter(
+                            permission ->
+                                    permission
+                                            .endpoint()
+                                            .matches(
+                                                    "(PUT|DELETE) .*/\\{(boardId|replyId)}|PATCH .*/restore"))
+                    .toList();
 
     @Autowired private WebApplicationContext webApplicationContext;
 
@@ -70,15 +224,26 @@ class ClassPermissionTests {
 
     @Autowired private ClassMemberRepository classMemberRepository;
 
+    @Autowired private BoardCategoryJpaRepository categoryRepository;
+
+    @Autowired private BoardJpaRepository boardRepository;
+
+    @Autowired private ReplyJpaRepository replyRepository;
+
     @Autowired private EntityManager entityManager;
 
     private MockMvc mockMvc;
 
     private String ownerToken;
     private String studentToken;
+    private String otherToken;
     private String outsiderToken;
     private ClassRoom classRoom;
     private Member otherStudent;
+    private Long categoryId;
+    private BoardJpaEntity board;
+    private BoardJpaEntity deletedBoard;
+    private Long replyId;
 
     @BeforeEach
     void setUp() {
@@ -89,13 +254,36 @@ class ClassPermissionTests {
         ownerToken = TestTokens.bearer(memberRepository, jwtService, OWNER_EMAIL);
         studentToken = TestTokens.bearer(memberRepository, jwtService, STUDENT_EMAIL);
         outsiderToken = TestTokens.bearer(memberRepository, jwtService, OUTSIDER_EMAIL);
-        TestTokens.bearer(memberRepository, jwtService, OTHER_EMAIL);
+        otherToken = TestTokens.bearer(memberRepository, jwtService, OTHER_EMAIL);
         otherStudent = find(OTHER_EMAIL);
         classRoom =
                 classRepository.save(
                         ClassRoom.builder().member(find(OWNER_EMAIL)).title("자바 기초").build());
         join(find(STUDENT_EMAIL));
         join(otherStudent);
+        categoryId =
+                categoryRepository
+                        .save(
+                                BoardCategoryJpaEntity.fromDomain(
+                                        BoardCategory.builder()
+                                                .categoryName("질문")
+                                                .classId(classRoom.getId())
+                                                .createdBy(OWNER_EMAIL)
+                                                .isActive(true)
+                                                .build()))
+                        .getId();
+        board = saveStudentBoard();
+        deletedBoard = saveStudentBoard();
+        deletedBoard.markDeleted();
+        replyId =
+                replyRepository
+                        .save(
+                                ReplyJpaEntity.builder()
+                                        .board(board)
+                                        .replyText("댓글")
+                                        .replayer(STUDENT_EMAIL)
+                                        .build())
+                        .getId();
     }
 
     @ParameterizedTest
@@ -110,6 +298,21 @@ class ClassPermissionTests {
     @DisplayName("학생")
     void studentTest(Permission permission) throws Exception {
         send(studentToken, permission).andExpect(status().is(permission.student()));
+    }
+
+    @ParameterizedTest
+    @FieldSource("STUDENT_OWN")
+    @DisplayName("학생은 다른 학생의 것에는 403")
+    void otherStudentTest(Permission permission) throws Exception {
+        send(otherToken, permission)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @DisplayName("학생 본인 것만 허용하는 칸은 다섯이다")
+    void studentOwnTest() {
+        assertThat(STUDENT_OWN).hasSize(5);
     }
 
     @ParameterizedTest
@@ -132,6 +335,17 @@ class ClassPermissionTests {
         }
     }
 
+    private BoardJpaEntity saveStudentBoard() {
+        return boardRepository.save(
+                BoardJpaEntity.fromDomain(
+                        Board.builder()
+                                .title("첫 글")
+                                .content("내용")
+                                .writer(STUDENT_EMAIL)
+                                .classId(classRoom.getId())
+                                .build()));
+    }
+
     private Member find(String email) {
         return memberRepository.findByEmail(email).orElseThrow();
     }
@@ -148,7 +362,11 @@ class ClassPermissionTests {
         String path =
                 endpoint[1]
                         .replace("{classId}", classRoom.getId().toString())
-                        .replace("{memberId}", otherStudent.getId().toString());
+                        .replace("{memberId}", otherStudent.getId().toString())
+                        .replace("{categoryId}", categoryId.toString())
+                        .replace("{boardId}", board.getId().toString())
+                        .replace("{deletedBoardId}", deletedBoard.getId().toString())
+                        .replace("{replyId}", replyId.toString());
         return mockMvc.perform(
                 request(HttpMethod.valueOf(endpoint[0]), path)
                         .header(HttpHeaders.AUTHORIZATION, token)

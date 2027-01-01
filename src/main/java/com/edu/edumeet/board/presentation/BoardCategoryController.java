@@ -1,8 +1,11 @@
 package com.edu.edumeet.board.presentation;
 
 import com.edu.edumeet.board.presentation.dto.BoardCategoryDTO;
+import com.edu.edumeet.board.presentation.dto.BoardCategoryRequest;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
+import com.edu.edumeet.member.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -12,12 +15,13 @@ import jakarta.validation.Valid;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindException;
-import org.springframework.validation.BindingResult;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /** 게시판 카테고리 컨트롤러 카테고리 관리 API를 제공 */
@@ -28,7 +32,10 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "게시판 카테고리 API", description = "게시판 카테고리 관리 API")
 public class BoardCategoryController {
 
+    private static final int DEFAULT_RECOMMEND_THRESHOLD = 10;
+
     private final BoardCategoryService boardCategoryService;
+    private final MemberService memberService;
 
     /**
      * 카테고리 목록 조회
@@ -42,6 +49,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @GetMapping
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<List<BoardCategoryDTO>> getList(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId) {
@@ -50,7 +58,7 @@ public class BoardCategoryController {
 
         List<BoardCategoryDTO> categoryList = boardCategoryService.getListByClassId(classId);
 
-        return ResponseEntity.ok(categoryList);
+        return ResponseEntity.ok(withNicknames(categoryList));
     }
 
     /**
@@ -65,6 +73,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @GetMapping("/roots")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<List<BoardCategoryDTO>> getRootCategories(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId) {
@@ -73,7 +82,7 @@ public class BoardCategoryController {
 
         List<BoardCategoryDTO> rootCategories = boardCategoryService.getRootCategories(classId);
 
-        return ResponseEntity.ok(rootCategories);
+        return ResponseEntity.ok(withNicknames(rootCategories));
     }
 
     /**
@@ -89,6 +98,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @GetMapping("/{parentId}/subcategories")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<List<BoardCategoryDTO>> getSubCategories(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -97,9 +107,11 @@ public class BoardCategoryController {
 
         log.info("하위 카테고리 목록 조회 -> 클래스 ID: {}, 부모 카테고리 ID: {}", classId, parentId);
 
+        requireInClass(classId, parentId);
+
         List<BoardCategoryDTO> subCategories = boardCategoryService.getSubCategories(parentId);
 
-        return ResponseEntity.ok(subCategories);
+        return ResponseEntity.ok(withNicknames(subCategories));
     }
 
     /**
@@ -116,6 +128,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @GetMapping("/{id}")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<BoardCategoryDTO> read(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -134,17 +147,15 @@ public class BoardCategoryController {
             throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
-        return ResponseEntity.ok(categoryDTO);
+        return ResponseEntity.ok(withNicknames(List.of(categoryDTO)).get(0));
     }
 
     /**
      * 카테고리 등록
      *
      * @param classId 클래스 ID
-     * @param categoryDTO 등록할 카테고리 정보
-     * @param bindingResult 유효성 검사 결과
+     * @param request 등록할 카테고리 정보
      * @return 등록된 카테고리 ID
-     * @throws BindException 유효성 검사 실패 시
      */
     @Operation(summary = "카테고리 등록", description = "새로운 카테고리를 등록합니다")
     @ApiResponses({
@@ -153,24 +164,21 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PostMapping
+    @PreAuthorize("@classAuthorization.isOwner(#classId, principal.memberId)")
     public ResponseEntity<Map<String, Long>> register(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
             @Parameter(description = "등록할 카테고리 정보", required = true) @Valid @RequestBody
-                    BoardCategoryDTO categoryDTO,
-            BindingResult bindingResult)
-            throws BindException {
+                    BoardCategoryRequest request,
+            @AuthenticationPrincipal LoginMember member) {
 
-        log.info("카테고리 등록 -> 클래스 ID: {}, 카테고리: {}", classId, categoryDTO);
+        log.info("카테고리 등록 -> 클래스 ID: {}", classId);
 
-        if (bindingResult.hasErrors()) {
-            throw new BindException(bindingResult);
+        if (request.parentId() != null) {
+            requireInClass(classId, request.parentId());
         }
 
-        // URL 경로의 클래스 ID 설정
-        categoryDTO.setClassId(classId);
-
-        Long categoryId = boardCategoryService.register(categoryDTO);
+        Long categoryId = boardCategoryService.register(toDto(classId, null, request, member));
 
         Map<String, Long> resultMap = new HashMap<>();
         resultMap.put("id", categoryId);
@@ -183,10 +191,8 @@ public class BoardCategoryController {
      *
      * @param classId 클래스 ID
      * @param id 수정할 카테고리 ID
-     * @param categoryDTO 수정할 카테고리 정보
-     * @param bindingResult 유효성 검사 결과
+     * @param request 수정할 카테고리 정보
      * @return 수정 결과
-     * @throws BindException 유효성 검사 실패 시
      */
     @Operation(summary = "카테고리 수정", description = "기존 카테고리 정보를 수정합니다")
     @ApiResponses({
@@ -196,24 +202,16 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PutMapping("/{id}")
+    @PreAuthorize("@classAuthorization.isOwner(#classId, principal.memberId)")
     public ResponseEntity<Map<String, String>> modify(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
             @Parameter(description = "수정할 카테고리 ID", required = true) @PathVariable("id") Long id,
             @Parameter(description = "수정할 카테고리 정보", required = true) @Valid @RequestBody
-                    BoardCategoryDTO categoryDTO,
-            BindingResult bindingResult)
-            throws BindException {
+                    BoardCategoryRequest request,
+            @AuthenticationPrincipal LoginMember member) {
 
-        log.info("카테고리 수정 -> 클래스 ID: {}, 카테고리 ID: {}, 카테고리: {}", classId, id, categoryDTO);
-
-        if (bindingResult.hasErrors()) {
-            throw new BindException(bindingResult);
-        }
-
-        // 카테고리 ID 설정
-        categoryDTO.setId(id);
-        categoryDTO.setClassId(classId);
+        log.info("카테고리 수정 -> 클래스 ID: {}, 카테고리 ID: {}", classId, id);
 
         // 기존 카테고리 조회 및 클래스 ID 검증
         BoardCategoryDTO existingCategory = boardCategoryService.readOne(id);
@@ -225,7 +223,7 @@ public class BoardCategoryController {
             throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
-        boardCategoryService.modify(categoryDTO);
+        boardCategoryService.modify(toDto(classId, id, request, member));
 
         Map<String, String> resultMap = new HashMap<>();
         resultMap.put("result", "success");
@@ -249,6 +247,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @DeleteMapping("/{id}")
+    @PreAuthorize("@classAuthorization.isOwner(#classId, principal.memberId)")
     public ResponseEntity<Void> remove(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -287,6 +286,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PatchMapping("/{id}/move")
+    @PreAuthorize("@classAuthorization.isOwner(#classId, principal.memberId)")
     public ResponseEntity<Map<String, String>> moveCategory(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -343,6 +343,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PatchMapping("/{id}/active")
+    @PreAuthorize("@classAuthorization.isOwner(#classId, principal.memberId)")
     public ResponseEntity<Map<String, String>> setActive(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -385,6 +386,7 @@ public class BoardCategoryController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PatchMapping("/{id}/threshold")
+    @PreAuthorize("@classAuthorization.isOwner(#classId, principal.memberId)")
     public ResponseEntity<Map<String, String>> changeRecommendThreshold(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -409,5 +411,40 @@ public class BoardCategoryController {
         resultMap.put("result", "success");
 
         return ResponseEntity.ok(resultMap);
+    }
+
+    private void requireInClass(Long classId, Long categoryId) {
+        if (!classId.equals(boardCategoryService.readOne(categoryId).getClassId())) {
+            throw new EduMeetException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+    }
+
+    private BoardCategoryDTO toDto(
+            Long classId, Long id, BoardCategoryRequest request, LoginMember member) {
+        return BoardCategoryDTO.builder()
+                .id(id)
+                .categoryName(request.categoryName())
+                .description(request.description())
+                .classId(classId)
+                .createdBy(member.email())
+                .parentId(request.parentId())
+                .isActive(request.active())
+                .sortOrder(request.sortOrder())
+                .recommendThreshold(
+                        request.recommendThreshold() == null
+                                ? DEFAULT_RECOMMEND_THRESHOLD
+                                : request.recommendThreshold())
+                .build();
+    }
+
+    private List<BoardCategoryDTO> withNicknames(List<BoardCategoryDTO> categories) {
+        Map<String, String> nicknames =
+                memberService.findNicknames(
+                        categories.stream()
+                                .map(BoardCategoryDTO::getCreatedBy)
+                                .collect(Collectors.toSet()));
+        categories.forEach(
+                category -> category.setCreatedBy(nicknames.get(category.getCreatedBy())));
+        return categories;
     }
 }

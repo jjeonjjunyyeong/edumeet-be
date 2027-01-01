@@ -3,13 +3,16 @@ package com.edu.edumeet.reply.application;
 import com.edu.edumeet.board.application.BoardRepository;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.classroom.service.ClassAuthorization;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.reply.presentation.ReplyService;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,6 +22,7 @@ public class ReplyServiceImpl implements ReplyService {
 
     private final ReplyRepository replyRepository;
     private final BoardRepository boardRepository;
+    private final ClassAuthorization classAuthorization;
 
     /**
      * 댓글 등록
@@ -28,7 +32,7 @@ public class ReplyServiceImpl implements ReplyService {
      */
     @Override
     public Long register(ReplyDTO replyDTO) {
-        log.info("댓글 등록: {}", replyDTO);
+        log.info("댓글 등록 - 게시글 ID: {}", replyDTO.getBoardId());
 
         // 모든 댓글에 공통으로 적용되는 유효성 검사
         if (replyDTO.getReplyText() == null || replyDTO.getReplyText().trim().isEmpty()) {
@@ -94,7 +98,7 @@ public class ReplyServiceImpl implements ReplyService {
      */
     @Override
     public void modify(ReplyDTO replyDTO) {
-        log.info("댓글 수정: {}", replyDTO);
+        log.info("댓글 수정: {}", replyDTO.getId());
 
         // 댓글 내용 유효성 검사
         if (replyDTO.getReplyText() == null || replyDTO.getReplyText().trim().isEmpty()) {
@@ -111,22 +115,33 @@ public class ReplyServiceImpl implements ReplyService {
             throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
         }
 
+        if (!existingReply.getWriter().equals(replyDTO.getWriter())) {
+            throw new AccessDeniedException("작성자가 아니다");
+        }
+
         replyRepository.modify(replyDTO);
     }
 
     /**
      * 댓글 삭제
      *
+     * @param classId 클래스 ID
      * @param reply_id 삭제할 댓글 ID
+     * @param member 요청한 회원
      */
     @Override
-    public void remove(Long reply_id) {
+    public void remove(Long classId, Long reply_id, LoginMember member) {
         log.info("댓글 삭제: {}", reply_id);
 
         // 댓글 존재 여부 확인
         ReplyDTO existingReply = replyRepository.read(reply_id);
         if (existingReply == null) {
             throw new EduMeetException(ErrorCode.REPLY_NOT_FOUND);
+        }
+
+        if (!existingReply.getWriter().equals(member.email())
+                && !classAuthorization.isOwner(classId, member.memberId())) {
+            throw new AccessDeniedException("작성자도 방장도 아니다");
         }
 
         replyRepository.remove(reply_id);

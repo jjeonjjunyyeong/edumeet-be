@@ -1,6 +1,7 @@
 package com.edu.edumeet.member.repository;
 
 import com.edu.edumeet.member.domain.Member;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,6 +10,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     boolean existsByEmail(String email);
 
     Optional<Member> findByEmail(String email);
+
+    List<Member> findAllByEmailIn(Collection<String> emails);
 
     List<Member> findByEmailContainingIgnoreCase(String keyword);
 

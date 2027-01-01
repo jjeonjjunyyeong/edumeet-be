@@ -4,6 +4,7 @@ import com.edu.edumeet.attachment.presentation.dto.AttachmentDTO;
 import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.domain.BoardType;
 import com.edu.edumeet.board.presentation.dto.*;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.s3.util.S3Uploader;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -119,7 +120,7 @@ public interface BoardService {
      * @param boardDTO 등록할 게시글 정보
      * @return 등록된 게시글의 ID
      */
-    Long register(BoardDTO boardDTO);
+    Long register(BoardDTO boardDTO, Long memberId);
 
     /**
      * 게시글 조회
@@ -134,14 +135,14 @@ public interface BoardService {
      *
      * @param boardDTO 수정할 게시글 정보
      */
-    void modify(BoardDTO boardDTO);
+    void modify(BoardDTO boardDTO, Long memberId);
 
     /**
      * 게시글 삭제
      *
      * @param id 삭제할 게시글 ID
      */
-    void remove(Long id);
+    void remove(Long id, LoginMember member);
 
     /**
      * 게시글 목록 조회
@@ -185,5 +186,7 @@ public interface BoardService {
      *
      * @param id 복원할 게시글 ID
      */
-    void restore(Long id);
+    void restore(Long classId, Long id, LoginMember member);
+
+    void requireInClass(Long classId, Long id);
 }

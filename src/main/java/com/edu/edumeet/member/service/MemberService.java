@@ -15,6 +15,9 @@ import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.member.repository.RefreshTokenRepository;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -171,6 +174,11 @@ public class MemberService {
         return memberRepository
                 .findById(memberId)
                 .orElseThrow(() -> new EduMeetException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    public Map<String, String> findNicknames(Set<String> emails) {
+        return memberRepository.findAllByEmailIn(emails).stream()
+                .collect(Collectors.toMap(Member::getEmail, Member::getNickname));
     }
 
     public void logout(Long memberId) {

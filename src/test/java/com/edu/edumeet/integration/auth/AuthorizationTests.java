@@ -144,14 +144,12 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#61 게시글에 멤버 검사가 없다")
     @DisplayName("비멤버는 게시글 목록을 조회할 수 없다")
     void outsiderBoardListTest() throws Exception {
         send(outsiderToken, get(boardBase)).andExpect(status().isForbidden());
     }
 
     @Test
-    @Disabled("#61 게시글에 멤버 검사가 없다")
     @DisplayName("비멤버는 게시글을 쓸 수 없다")
     void outsiderCreateBoardTest() throws Exception {
         send(
@@ -178,7 +176,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#61 카테고리 변경에 방장 검사가 없다")
     @DisplayName("학생은 카테고리 추천 기준값을 바꿀 수 없다")
     void studentThresholdTest() throws Exception {
         String categoryBase = "/api/classes/" + classId + "/categories";
@@ -230,7 +227,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#62 게시글 수정에 본인 검사가 없다")
     @DisplayName("학생은 다른 학생의 게시글을 고칠 수 없다")
     void studentModifyOthersBoardTest() throws Exception {
         Long boardId = createBoard(otherToken, OTHER_EMAIL);
@@ -241,7 +237,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#62 게시글 수정에 본인 검사가 없다")
     @DisplayName("방장도 학생의 게시글은 고칠 수 없다")
     void ownerModifyStudentBoardTest() throws Exception {
         Long boardId = createBoard(studentToken, STUDENT_EMAIL);
@@ -252,7 +247,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#62 댓글 삭제에 본인 검사가 없다")
     @DisplayName("학생은 다른 학생의 댓글을 지울 수 없다")
     void studentRemoveOthersReplyTest() throws Exception {
         Long boardId = createBoard(otherToken, OTHER_EMAIL);
@@ -282,7 +276,6 @@ class AuthorizationTests {
     }
 
     @Test
-    @Disabled("#63 본문의 writer를 그대로 저장한다")
     @DisplayName("본문의 writer에 다른 학생을 적어도 그 학생의 글로 저장되지 않는다")
     void forgedWriterTest() throws Exception {
         Long boardId = createBoard(studentToken, OTHER_EMAIL);
@@ -291,6 +284,36 @@ class AuthorizationTests {
                         jdbcTemplate.queryForObject(
                                 "select writer from board where id = ?", String.class, boardId))
                 .isNotEqualTo(OTHER_EMAIL);
+    }
+
+    @Test
+    @DisplayName("학생은 글을 공지나 추천 글로 지정할 수 없다")
+    void studentPinTest() throws Exception {
+        Long boardId = createBoard(studentToken, STUDENT_EMAIL);
+
+        for (String boardType : List.of("NOTICE", "RECOMMENDED")) {
+            Map<String, Object> body =
+                    Map.of("title", "첫 글", "content", "내용", "boardType", boardType);
+            send(studentToken, post(boardBase), body).andExpect(status().isForbidden());
+            send(studentToken, put(boardBase + "/" + boardId), body)
+                    .andExpect(status().isForbidden());
+            send(ownerToken, post(boardBase), body).andExpect(status().isCreated());
+        }
+    }
+
+    @Test
+    @DisplayName("학생은 추천 글이 된 본인 글을 고칠 수 있다")
+    void studentModifyRecommendedTest() throws Exception {
+        Long boardId = createBoard(studentToken, STUDENT_EMAIL);
+        jdbcTemplate.update("update board set board_type = 'RECOMMENDED' where id = ?", boardId);
+
+        send(
+                        studentToken,
+                        put(boardBase + "/" + boardId),
+                        Map.of("title", "고친 글", "content", "내용", "boardType", "RECOMMENDED"))
+                .andExpect(status().isOk());
+
+        assertThat(titleOf(boardId)).isEqualTo("고친 글");
     }
 
     @Test

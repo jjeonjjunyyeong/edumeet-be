@@ -12,7 +12,11 @@ import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
 import com.edu.edumeet.board.presentation.BoardController;
 import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.BoardDTO;
+import com.edu.edumeet.classroom.domain.ClassRoom;
+import com.edu.edumeet.classroom.repository.ClassRepository;
 import com.edu.edumeet.config.jwt.JwtService;
+import com.edu.edumeet.member.domain.LoginMember;
+import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.support.TestTokens;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,6 +46,8 @@ import org.springframework.web.context.WebApplicationContext;
 @DisplayName("BoardController 모든 엔드포인트 통합 테스트")
 public class BoardControllerAllEndpointsTest {
 
+    private static final String EMAIL = "mockmvc@edumeet.test";
+
     private MockMvc mockMvc;
 
     @Autowired private BoardController boardController;
@@ -60,6 +66,8 @@ public class BoardControllerAllEndpointsTest {
 
     @Autowired private JwtService jwtService;
 
+    @Autowired private ClassRepository classRepository;
+
     private Long testClassId;
     private Long testCategoryId;
     private Long testBoardId;
@@ -70,7 +78,7 @@ public class BoardControllerAllEndpointsTest {
         log.info("=== 테스트 환경 설정 시작 ===");
 
         // MockMvc 설정
-        String token = TestTokens.bearer(memberRepository, jwtService, "mockmvc@edumeet.test");
+        String token = TestTokens.bearer(memberRepository, jwtService, EMAIL);
         this.mockMvc =
                 MockMvcBuilders.webAppContextSetup(webApplicationContext)
                         .apply(springSecurity())
@@ -81,7 +89,14 @@ public class BoardControllerAllEndpointsTest {
         boardJpaRepository.deleteAll();
         boardCategoryJpaRepository.deleteAll();
 
-        testClassId = 1L;
+        testClassId =
+                classRepository
+                        .save(
+                                ClassRoom.builder()
+                                        .member(memberRepository.findByEmail(EMAIL).orElseThrow())
+                                        .title("자바 기초")
+                                        .build())
+                        .getId();
 
         // 테스트용 카테고리 생성
         BoardCategory category =
@@ -100,13 +115,13 @@ public class BoardControllerAllEndpointsTest {
                 BoardDTO.builder()
                         .title("테스트 게시글")
                         .content("테스트 내용")
-                        .writer("tester")
+                        .writer(EMAIL)
                         .classId(testClassId)
                         .categoryId(testCategoryId)
                         .boardType("NORMAL")
                         .build();
 
-        testBoardId = boardService.register(testBoardDTO);
+        testBoardId = boardService.register(testBoardDTO, 1L);
 
         log.info(
                 "테스트 준비 완료: classId={}, categoryId={}, boardId={}",
@@ -161,7 +176,7 @@ public class BoardControllerAllEndpointsTest {
         BoardDTO savedBoard = boardService.readOne(registeredBoardId);
         assertThat(savedBoard).isNotNull();
         assertThat(savedBoard.getTitle()).isEqualTo("새로운 게시글");
-        assertThat(savedBoard.getWriter()).isEqualTo("newTester");
+        assertThat(savedBoard.getWriter()).isEqualTo(EMAIL);
 
         log.info("게시글 등록 테스트 성공!");
         log.info("=== 게시글 등록 테스트 완료 ===");
@@ -383,7 +398,7 @@ public class BoardControllerAllEndpointsTest {
         log.info("=== 게시글 복원 테스트 시작 ===");
 
         // 먼저 게시글을 삭제
-        boardService.remove(testBoardId);
+        boardService.remove(testBoardId, new LoginMember(1L, EMAIL));
         log.info("게시글 {} 삭제 완료", testBoardId);
 
         // 삭제 확인
@@ -436,7 +451,7 @@ public class BoardControllerAllEndpointsTest {
                             .categoryId(testCategoryId)
                             .boardType("NORMAL")
                             .build();
-            Long boardId = boardService.register(additionalBoard);
+            Long boardId = boardService.register(additionalBoard, 1L);
             createdBoardIds.add(boardId);
         }
         log.info("추가 테스트 데이터 3개 생성 완료: {}", createdBoardIds);
@@ -501,7 +516,7 @@ public class BoardControllerAllEndpointsTest {
                             .categoryId(testCategoryId)
                             .boardType("NORMAL")
                             .build();
-            boardService.register(additionalBoard);
+            boardService.register(additionalBoard, 1L);
         }
 
         // 첫 번째 페이지 조회 (사이즈 5) - 페이지 그룹 1~10, 실제 페이지 1~20
@@ -555,6 +570,12 @@ public class BoardControllerAllEndpointsTest {
         log.info("=== 검색 기능 테스트 시작 ===");
 
         // Given - 검색 테스트용 데이터 생성
+        memberRepository.save(
+                Member.builder()
+                        .email("spring@edumeet.test")
+                        .password("password")
+                        .nickname("springTeacher")
+                        .build());
         boardService.register(
                 BoardDTO.builder()
                         .title("Java 프로그래밍")
@@ -563,17 +584,19 @@ public class BoardControllerAllEndpointsTest {
                         .classId(testClassId)
                         .categoryId(testCategoryId)
                         .boardType("NORMAL")
-                        .build());
+                        .build(),
+                1L);
 
         boardService.register(
                 BoardDTO.builder()
                         .title("Spring Boot 실습")
                         .content("Spring Boot 심화")
-                        .writer("springTeacher")
+                        .writer("spring@edumeet.test")
                         .classId(testClassId)
                         .categoryId(testCategoryId)
                         .boardType("NORMAL")
-                        .build());
+                        .build(),
+                1L);
 
         // 제목으로 검색
         MvcResult titleSearchResult =

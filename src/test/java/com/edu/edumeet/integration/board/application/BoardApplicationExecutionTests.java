@@ -15,6 +15,7 @@ import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
 import java.util.UUID;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,7 +92,7 @@ public class BoardApplicationExecutionTests {
                         .build();
 
         // when
-        Long newBoardId = boardService.register(boardDTO);
+        Long newBoardId = boardService.register(boardDTO, 1L);
 
         // then
         BoardDTO savedBoard = boardService.readOne(newBoardId);
@@ -113,7 +114,7 @@ public class BoardApplicationExecutionTests {
         boardDTO.setContent("수정된 내용");
 
         // when
-        boardService.modify(boardDTO);
+        boardService.modify(boardDTO, 1L);
 
         // then
         BoardDTO modifiedBoard = boardService.readOne(testBoardId);
@@ -128,7 +129,7 @@ public class BoardApplicationExecutionTests {
     @DisplayName("게시글 삭제 실행 테스트")
     void removeBoardNormalFlow() {
         // when
-        boardService.remove(testBoardId);
+        boardService.remove(testBoardId, new LoginMember(1L, "tester"));
 
         // then
         // 삭제된 게시글은 조회되지 않거나 다른 방식으로 확인해야 함
@@ -155,7 +156,7 @@ public class BoardApplicationExecutionTests {
                             .classId(1L)
                             .categoryId(testCategoryId)
                             .build();
-            boardService.register(boardDTO);
+            boardService.register(boardDTO, 1L);
         }
 
         // when
@@ -197,7 +198,7 @@ public class BoardApplicationExecutionTests {
                         .categoryId(otherCategoryId)
                         .build();
 
-        boardService.register(otherCategoryBoard);
+        boardService.register(otherCategoryBoard, 1L);
 
         // when - 카테고리 필터링은 PageRequestDTO에 조건을 추가하여 수행
         PageRequestDTO pageRequestDTO =

@@ -57,7 +57,7 @@ public class ReplyApplicationExecutionTests {
         ReplyDTO replyDTO =
                 ReplyDTO.builder()
                         .replyText("테스트 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .boardId(testBoardId)
                         .build();
 
@@ -71,11 +71,7 @@ public class ReplyApplicationExecutionTests {
     void registerReplyTest() {
         // given
         ReplyDTO replyDTO =
-                ReplyDTO.builder()
-                        .replyText("새 댓글")
-                        .replayer("newUser")
-                        .boardId(testBoardId)
-                        .build();
+                ReplyDTO.builder().replyText("새 댓글").writer("newUser").boardId(testBoardId).build();
 
         // when
         Long newReplyId = replyRepository.register(replyDTO);
@@ -84,7 +80,7 @@ public class ReplyApplicationExecutionTests {
         ReplyDTO savedReply = replyRepository.read(newReplyId);
         assertThat(savedReply).isNotNull();
         assertThat(savedReply.getReplyText()).isEqualTo("새 댓글");
-        assertThat(savedReply.getReplayer()).isEqualTo("newUser");
+        assertThat(savedReply.getWriter()).isEqualTo("newUser");
 
         log.info("댓글 등록 성공: ID={}", newReplyId);
     }
@@ -111,7 +107,7 @@ public class ReplyApplicationExecutionTests {
             ReplyDTO replyDTO =
                     ReplyDTO.builder()
                             .replyText("목록 테스트 댓글 " + i)
-                            .replayer("listTester")
+                            .writer("listTester")
                             .boardId(testBoardId)
                             .build();
             replyRepository.register(replyDTO);
@@ -140,7 +136,7 @@ public class ReplyApplicationExecutionTests {
         ReplyDTO childReply =
                 ReplyDTO.builder()
                         .replyText("대댓글")
-                        .replayer("childReplyer")
+                        .writer("childReplyer")
                         .boardId(testBoardId)
                         .parentReplyId(testReplyId)
                         .build();
@@ -207,7 +203,7 @@ public class ReplyApplicationExecutionTests {
         ReplyDTO childReply =
                 ReplyDTO.builder()
                         .replyText("대댓글")
-                        .replayer("childReplyer")
+                        .writer("childReplyer")
                         .boardId(testBoardId)
                         .parentReplyId(testReplyId)
                         .build();

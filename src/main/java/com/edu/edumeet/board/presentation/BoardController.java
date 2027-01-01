@@ -4,6 +4,8 @@ import com.edu.edumeet.attachment.presentation.AttachmentService;
 import com.edu.edumeet.board.presentation.dto.*;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
+import com.edu.edumeet.member.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,14 +17,16 @@ import jakarta.validation.Valid;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindException;
-import org.springframework.validation.BindingResult;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /** 게시판 컨트롤러 RESTful API 방식으로 게시글 관련 요청을 처리 */
@@ -40,6 +44,8 @@ public class BoardController {
     private final AttachmentService attachmentService;
 
     private final BoardService boardService;
+
+    private final MemberService memberService;
 
     /** 게시글 목록 조회 request : pagerequestDTO response : 페이징된 게시글 목록 */
     //    @Operation(summary = "게시글 목록 조회", description = "페이징 및 검색 조건으로 게시글 목록을 조회합니다 (댓글 수 포함),
@@ -87,6 +93,7 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @GetMapping
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<PageResponseDTO<BoardListAllDTO>> list(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -116,6 +123,15 @@ public class BoardController {
             throw new RuntimeException("게시글 목록 조회에 실패했습니다.");
         }
 
+        Map<String, String> nicknames =
+                memberService.findNicknames(
+                        responseDTO.getDtoList().stream()
+                                .map(BoardListAllDTO::getWriter)
+                                .collect(Collectors.toSet()));
+        responseDTO
+                .getDtoList()
+                .forEach(board -> board.setWriter(nicknames.get(board.getWriter())));
+
         log.info("조회 결과 -> 총 {} 건, 현재 페이지: {}", responseDTO.getTotal(), responseDTO.getPage());
 
         return ResponseEntity.ok(responseDTO);
@@ -124,25 +140,18 @@ public class BoardController {
     /** 특정 클래스에 게시글 등록 */
     @Operation(summary = "게시글 등록", description = "새로운 게시글을 등록합니다")
     @PostMapping
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Map<String, Long>> register(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
             @Parameter(description = "등록할 게시글 정보", required = true) @Valid @RequestBody
-                    BoardDTO boardDTO,
-            BindingResult bindingResult)
-            throws BindException {
+                    BoardRequest request,
+            @AuthenticationPrincipal LoginMember member) {
 
-        log.info("클래스별 게시글 등록 -> URL 클래스 ID : {} , 게시글 : {} ", classId, boardDTO);
+        log.info("클래스별 게시글 등록 -> 클래스 ID: {}", classId);
 
-        if (bindingResult.hasErrors()) {
-            throw new BindException(bindingResult);
-        }
-        log.info(boardDTO);
-
-        // urL 경로의 클래스Id가 중요
-        boardDTO.setClassId(classId);
-
-        Long boardId = boardService.register(boardDTO);
+        Long boardId =
+                boardService.register(toDto(classId, null, request, member), member.memberId());
 
         Map<String, Long> resultMap = new HashMap<>();
         resultMap.put("id", boardId);
@@ -161,6 +170,7 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @GetMapping("/{id}")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<BoardDTO> read(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -177,13 +187,27 @@ public class BoardController {
             throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
+        String writer = boardDTO.getWriter();
+        boardDTO.setWriter(memberService.findNicknames(Set.of(writer)).get(writer));
+
         return ResponseEntity.ok(boardDTO);
     }
 
+    private BoardDTO toDto(Long classId, Long id, BoardRequest request, LoginMember member) {
+        return BoardDTO.builder()
+                .id(id)
+                .title(request.title())
+                .content(request.content())
+                .writer(member.email())
+                .classId(classId)
+                .categoryId(request.categoryId())
+                .boardType(request.boardType() == null ? null : request.boardType().name())
+                .boardImages(request.boardImages())
+                .build();
+    }
+
     /** 특정 클래스의 게시글 수정 */
-    @Operation(
-            summary = "게시글 수정",
-            description = "특정 게시글을 수정합니다 request body에서 writer 없이 title, content만 보내주세요.")
+    @Operation(summary = "게시글 수정", description = "본인이 쓴 게시글을 수정합니다")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "수정 성공"),
         @ApiResponse(responseCode = "400", description = "잘못된 요청"),
@@ -191,21 +215,16 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Map<String, String>> modify(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
             @Parameter(description = "수정할 게시글 ID", required = true) @PathVariable("id") Long id,
             @Parameter(description = "수정할 게시글 정보", required = true) @Valid @RequestBody
-                    BoardDTO boardDTO,
-            BindingResult bindingResult)
-            throws BindException {
+                    BoardRequest request,
+            @AuthenticationPrincipal LoginMember member) {
 
-        log.info("클래스별 게시글 수정 -> 클래스 ID: {}, 게시글 ID: {}, 수정 내용: {}", classId, id, boardDTO);
-
-        if (bindingResult.hasErrors()) {
-            log.info("유효성 검사 오류: {}", bindingResult.getAllErrors());
-            throw new BindException(bindingResult);
-        }
+        log.info("클래스별 게시글 수정 -> 클래스 ID: {}, 게시글 ID: {}", classId, id);
 
         BoardDTO existingBoard = boardService.readOne(id);
         if (!classId.equals(existingBoard.getClassId())) {
@@ -216,11 +235,7 @@ public class BoardController {
             throw new EduMeetException(ErrorCode.BOARD_NOT_FOUND);
         }
 
-        // 경로 변수의 값으로 ID 설정
-        boardDTO.setId(id);
-        boardDTO.setClassId(classId);
-
-        boardService.modify(boardDTO);
+        boardService.modify(toDto(classId, id, request, member), member.memberId());
 
         Map<String, String> resultMap = new HashMap<>();
         resultMap.put("result", "수정 완료");
@@ -236,10 +251,12 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @DeleteMapping("/{id}")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Void> remove(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
-            @Parameter(description = "삭제할 게시글 ID", required = true) @PathVariable("id") Long id) {
+            @Parameter(description = "삭제할 게시글 ID", required = true) @PathVariable("id") Long id,
+            @AuthenticationPrincipal LoginMember member) {
 
         log.info("클래스별 게시글 삭제 -> 클래스 ID: {}, 게시글 ID: {}", classId, id);
 
@@ -255,7 +272,7 @@ public class BoardController {
         }
 
         // 논리적 삭제 (물리적 파일 삭제는 하지 않음)
-        boardService.remove(id);
+        boardService.remove(id, member);
 
         // 논리적 삭제이므로 파일은 삭제하지 않음
         // 복원 시 파일을 다시 사용할 수 있도록 함
@@ -277,14 +294,16 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PatchMapping("/{id}/restore")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Map<String, String>> restore(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
-            @Parameter(description = "복원할 게시글 ID", required = true) @PathVariable("id") Long id) {
+            @Parameter(description = "복원할 게시글 ID", required = true) @PathVariable("id") Long id,
+            @AuthenticationPrincipal LoginMember member) {
 
         log.info("게시글 복원 -> 클래스 ID: {}, 게시글 ID: {}", classId, id);
 
-        boardService.restore(id);
+        boardService.restore(classId, id, member);
 
         Map<String, String> result = new HashMap<>();
         result.put("result", "success");
@@ -318,6 +337,7 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PostMapping("/{id}/favorite")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Map<String, Long>> toggleFavorite(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,
@@ -353,6 +373,7 @@ public class BoardController {
         @ApiResponse(responseCode = "500", description = "서버 오류")
     })
     @PostMapping("/{id}/dislike")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Map<String, Long>> toggleDislike(
             @Parameter(description = "클래스 ID", required = true) @PathVariable("classId")
                     Long classId,

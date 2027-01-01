@@ -16,6 +16,8 @@ public interface BoardJpaRepository extends JpaRepository<BoardJpaEntity, Long> 
     @Query("select b from BoardJpaEntity b where b.id = :id and b.deletedAt is null")
     Optional<BoardJpaEntity> findByIdWithImages(@Param("id") Long id);
 
+    boolean existsByIdAndClassIdAndDeletedAtIsNull(Long id, Long classId);
+
     // 삭제되지 않은 엔티티만 조회
     @Query("select b from BoardJpaEntity b where b.id = :id and b.deletedAt is null")
     Optional<BoardJpaEntity> findByIdNotDeleted(@Param("id") Long id);

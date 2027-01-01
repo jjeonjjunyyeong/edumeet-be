@@ -14,8 +14,13 @@ import com.edu.edumeet.board.presentation.BoardService;
 import com.edu.edumeet.board.presentation.dto.BoardDTO;
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.classroom.domain.ClassRoom;
+import com.edu.edumeet.classroom.repository.ClassRepository;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
+import com.edu.edumeet.member.domain.Member;
+import com.edu.edumeet.member.repository.MemberRepository;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +42,10 @@ public class BoardPresentationEdgeTests {
     @Autowired private BoardJpaRepository boardJpaRepository;
 
     @Autowired private BoardCategoryJpaRepository boardCategoryJpaRepository;
+
+    @Autowired private MemberRepository memberRepository;
+
+    @Autowired private ClassRepository classRepository;
 
     private Long testCategoryId;
     private Long testBoardId;
@@ -91,7 +100,7 @@ public class BoardPresentationEdgeTests {
                         .build();
 
         // when & then
-        assertThatThrownBy(() -> boardService.register(boardDTO))
+        assertThatThrownBy(() -> boardService.register(boardDTO, 1L))
                 .isInstanceOf(EduMeetException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
 
@@ -115,7 +124,7 @@ public class BoardPresentationEdgeTests {
                         .build();
 
         // when & then - 예외 발생을 기대해야 함
-        assertThatThrownBy(() -> boardService.register(boardDTO))
+        assertThatThrownBy(() -> boardService.register(boardDTO, 1L))
                 .isInstanceOf(EduMeetException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
 
@@ -154,7 +163,7 @@ public class BoardPresentationEdgeTests {
                         .build();
 
         // when & then
-        assertThatThrownBy(() -> boardService.register(boardDTO))
+        assertThatThrownBy(() -> boardService.register(boardDTO, 1L))
                 .isInstanceOf(EduMeetException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
 
@@ -166,7 +175,7 @@ public class BoardPresentationEdgeTests {
     @DisplayName("삭제된 게시글 수정 에지 테스트")
     void modifyDeletedBoardTest() {
         // given
-        boardService.remove(testBoardId); // 게시글 삭제
+        boardService.remove(testBoardId, new LoginMember(1L, "tester")); // 게시글 삭제
 
         // 삭제된 게시글 정보 가져오기 시도
         BoardDTO boardDTO = null;
@@ -188,7 +197,7 @@ public class BoardPresentationEdgeTests {
         final BoardDTO finalBoardDTO = boardDTO;
 
         // when & then
-        assertThatThrownBy(() -> boardService.modify(finalBoardDTO))
+        assertThatThrownBy(() -> boardService.modify(finalBoardDTO, 1L))
                 .isInstanceOf(EduMeetException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOARD_NOT_FOUND);
 
@@ -200,17 +209,35 @@ public class BoardPresentationEdgeTests {
     @DisplayName("게시글 타입 변경 에지 테스트")
     void changeBoardTypeTest() {
         // given
-        BoardDTO boardDTO = boardService.readOne(testBoardId);
+        Member owner =
+                memberRepository.save(
+                        Member.builder()
+                                .email("tester")
+                                .password("password")
+                                .nickname("tester")
+                                .build());
+        ClassRoom classRoom =
+                classRepository.save(ClassRoom.builder().member(owner).title("자바 기초").build());
+        Long boardId =
+                boardService.register(
+                        BoardDTO.builder()
+                                .title("테스트 게시글")
+                                .content("테스트 내용")
+                                .writer(owner.getEmail())
+                                .classId(classRoom.getId())
+                                .build(),
+                        owner.getId());
+        BoardDTO boardDTO = boardService.readOne(boardId);
 
         // when
         boardDTO.setBoardType(BoardType.NOTICE.name()); // 일반 게시글을 공지사항으로 변경 (String으로 전달)
-        boardService.modify(boardDTO);
+        boardService.modify(boardDTO, owner.getId());
 
         // then
-        BoardDTO updatedBoard = boardService.readOne(testBoardId);
+        BoardDTO updatedBoard = boardService.readOne(boardId);
         assertThat(updatedBoard.getBoardType()).isEqualTo(BoardType.NOTICE.name());
 
-        log.info("게시글 타입 변경 성공: ID={}, 타입={}", testBoardId, BoardType.NOTICE.name());
+        log.info("게시글 타입 변경 성공: ID={}, 타입={}", boardId, BoardType.NOTICE.name());
     }
 
     /** 페이지 크기 최대값 처리가 정상적으로 동작하는지 테스트합니다. */
@@ -228,7 +255,7 @@ public class BoardPresentationEdgeTests {
                             .classId(1L)
                             .categoryId(testCategoryId)
                             .build();
-            boardService.register(boardDTO);
+            boardService.register(boardDTO, 1L);
         }
 
         // when

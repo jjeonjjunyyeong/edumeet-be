@@ -8,6 +8,7 @@ import com.edu.edumeet.board.infrastructure.BoardJpaEntity;
 import com.edu.edumeet.board.infrastructure.BoardJpaRepository;
 import com.edu.edumeet.exception.EduMeetException;
 import com.edu.edumeet.exception.ErrorCode;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaRepository;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import lombok.extern.log4j.Log4j2;
@@ -57,7 +58,7 @@ public class ReplyEdgeTests {
         ReplyDTO replyDTO =
                 ReplyDTO.builder()
                         .replyText("테스트 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .boardId(testBoardId)
                         .build();
 
@@ -75,7 +76,7 @@ public class ReplyEdgeTests {
         ReplyDTO replyDTO =
                 ReplyDTO.builder()
                         .replyText(longText)
-                        .replayer("edgeTester")
+                        .writer("edgeTester")
                         .boardId(testBoardId)
                         .build();
 
@@ -94,7 +95,7 @@ public class ReplyEdgeTests {
         ReplyDTO replyDTO =
                 ReplyDTO.builder()
                         .replyText("") // 빈 내용
-                        .replayer("edgeTester")
+                        .writer("edgeTester")
                         .boardId(testBoardId)
                         .build();
 
@@ -129,7 +130,7 @@ public class ReplyEdgeTests {
         ReplyDTO replyDTO =
                 ReplyDTO.builder()
                         .replyText("존재하지 않는 게시글 테스트")
-                        .replayer("edgeTester")
+                        .writer("edgeTester")
                         .boardId(nonExistentBoardId)
                         .build();
 
@@ -150,7 +151,7 @@ public class ReplyEdgeTests {
         ReplyDTO childReply =
                 ReplyDTO.builder()
                         .replyText("존재하지 않는 부모 댓글 테스트")
-                        .replayer("edgeTester")
+                        .writer("edgeTester")
                         .boardId(testBoardId)
                         .parentReplyId(nonExistentParentId)
                         .build();
@@ -185,7 +186,7 @@ public class ReplyEdgeTests {
         ReplyDTO otherReply =
                 ReplyDTO.builder()
                         .replyText("다른 게시글 댓글")
-                        .replayer("otherReplyer")
+                        .writer("otherReplyer")
                         .boardId(otherBoardId)
                         .build();
 
@@ -195,7 +196,7 @@ public class ReplyEdgeTests {
         ReplyDTO crossBoardChildReply =
                 ReplyDTO.builder()
                         .replyText("다른 게시글 댓글에 대댓글")
-                        .replayer("edgeTester")
+                        .writer("edgeTester")
                         .boardId(testBoardId) // 원래 게시글 ID
                         .parentReplyId(otherReplyId) // 다른 게시글의 댓글 ID
                         .build();
@@ -218,13 +219,13 @@ public class ReplyEdgeTests {
     void registerChildToDeletedParentTest() {
         // given - 테스트 데이터 준비
         // 부모 댓글 삭제
-        replyService.remove(testReplyId);
+        replyService.remove(1L, testReplyId, new LoginMember(1L, "tester"));
 
         // 삭제된 댓글에 대댓글 시도
         ReplyDTO childToDeletedParent =
                 ReplyDTO.builder()
                         .replyText("삭제된 댓글에 대댓글")
-                        .replayer("edgeTester")
+                        .writer("edgeTester")
                         .boardId(testBoardId)
                         .parentReplyId(testReplyId)
                         .build();
@@ -247,7 +248,7 @@ public class ReplyEdgeTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("최상위 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .build();
         Long rootReplyId = replyService.register(rootReply);
 
@@ -256,7 +257,7 @@ public class ReplyEdgeTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("대댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(rootReplyId)
                         .build();
         Long childReplyId = replyService.register(childReply);
@@ -266,7 +267,7 @@ public class ReplyEdgeTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("손자 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(childReplyId)
                         .build();
 
@@ -288,7 +289,7 @@ public class ReplyEdgeTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("첫 번째 최상위 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .build();
         Long rootReply1Id = replyService.register(rootReply1);
 
@@ -296,7 +297,7 @@ public class ReplyEdgeTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("두 번째 최상위 댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .build();
         Long rootReply2Id = replyService.register(rootReply2);
 
@@ -305,7 +306,7 @@ public class ReplyEdgeTests {
                 ReplyDTO.builder()
                         .boardId(testBoardId)
                         .replyText("대댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(rootReply1Id)
                         .build();
         Long childReplyId = replyService.register(childReply);
@@ -316,7 +317,7 @@ public class ReplyEdgeTests {
                         .id(childReplyId)
                         .boardId(testBoardId)
                         .replyText("부모가 변경된 대댓글")
-                        .replayer("tester")
+                        .writer("tester")
                         .parentReplyId(rootReply2Id) // 부모 댓글 ID 변경
                         .build();
 

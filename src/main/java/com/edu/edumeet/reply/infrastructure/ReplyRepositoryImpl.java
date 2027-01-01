@@ -71,7 +71,7 @@ public class ReplyRepositoryImpl implements ReplyRepository {
 
         // 기존 엔티티의 모든 관계와 메타데이터를 보존하면서 내용만 수정
         existingEntity.setReplyText(replyDTO.getReplyText());
-        existingEntity.setReplayer(replyDTO.getReplayer());
+        existingEntity.setReplayer(replyDTO.getWriter());
         // modDate는 BaseEntity의 @PreUpdate에 의해 자동 설정됨
 
         replyJpaRepository.save(existingEntity);
@@ -222,7 +222,7 @@ public class ReplyRepositoryImpl implements ReplyRepository {
                         .id(dto.getId())
                         .boardId(dto.getBoardId())
                         .replyText(dto.getReplyText())
-                        .replayer(dto.getReplayer())
+                        .replayer(dto.getWriter())
                         .regDate(dto.getRegDate())
                         .modDate(dto.getModDate())
                         .depth(dto.getDepth());
@@ -247,7 +247,7 @@ public class ReplyRepositoryImpl implements ReplyRepository {
                         .id(domain.getId())
                         .boardId(domain.getBoardId())
                         .replyText(domain.getReplyText())
-                        .replayer(domain.getReplayer())
+                        .writer(domain.getReplayer())
                         .regDate(domain.getRegDate())
                         .modDate(domain.getModDate())
                         .depth(domain.getDepth());
@@ -272,7 +272,7 @@ public class ReplyRepositoryImpl implements ReplyRepository {
                         .id(entity.getId())
                         .boardId(entity.getBoard().getId())
                         .replyText(entity.getReplyText())
-                        .replayer(entity.getReplayer())
+                        .writer(entity.getReplayer())
                         .regDate(entity.getRegDate())
                         .modDate(entity.getModDate())
                         .depth(entity.getDepth());

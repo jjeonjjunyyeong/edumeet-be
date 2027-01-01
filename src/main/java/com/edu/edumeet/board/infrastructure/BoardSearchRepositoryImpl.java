@@ -7,11 +7,13 @@ import com.edu.edumeet.board.application.BoardSearchRepository;
 import com.edu.edumeet.board.domain.Board;
 import com.edu.edumeet.board.presentation.dto.BoardListAllDTO;
 import com.edu.edumeet.board.presentation.dto.BoardListReplyCountDTO;
+import com.edu.edumeet.member.domain.QMember;
 import com.edu.edumeet.reply.infrastructure.QReplyJpaEntity;
 import com.edu.edumeet.s3.util.S3Uploader;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Projections;
+import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.JPQLQuery;
 import java.util.Comparator;
 import java.util.List;
@@ -256,6 +258,7 @@ public class BoardSearchRepositoryImpl extends QuerydslRepositorySupport
 
         QBoardJpaEntity boardJpaEntity = QBoardJpaEntity.boardJpaEntity;
         QReplyJpaEntity replyJpaEntity = QReplyJpaEntity.replyJpaEntity;
+        QMember member = QMember.member;
 
         JPQLQuery<BoardJpaEntity> query = from(boardJpaEntity);
         query.leftJoin(replyJpaEntity).on(replyJpaEntity.board.eq(boardJpaEntity));
@@ -276,7 +279,11 @@ public class BoardSearchRepositoryImpl extends QuerydslRepositorySupport
                         keywordBuilder.or(boardJpaEntity.content.contains(keyword));
                         break;
                     case "w":
-                        keywordBuilder.or(boardJpaEntity.writer.contains(keyword));
+                        keywordBuilder.or(
+                                boardJpaEntity.writer.in(
+                                        JPAExpressions.select(member.email)
+                                                .from(member)
+                                                .where(member.nickname.contains(keyword))));
                         break;
                 }
             }

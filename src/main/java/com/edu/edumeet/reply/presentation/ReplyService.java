@@ -2,6 +2,7 @@ package com.edu.edumeet.reply.presentation;
 
 import com.edu.edumeet.board.presentation.dto.PageRequestDTO;
 import com.edu.edumeet.board.presentation.dto.PageResponseDTO;
+import com.edu.edumeet.member.domain.LoginMember;
 import com.edu.edumeet.reply.presentation.dto.ReplyDTO;
 import java.util.List;
 
@@ -33,9 +34,11 @@ public interface ReplyService {
     /**
      * 댓글 삭제
      *
+     * @param classId 클래스 ID
      * @param reply_id 삭제할 댓글 ID
+     * @param member 요청한 회원
      */
-    void remove(Long reply_id);
+    void remove(Long classId, Long reply_id, LoginMember member);
 
     /**
      * 특정 게시글의 댓글 목록 조회 (페이징)

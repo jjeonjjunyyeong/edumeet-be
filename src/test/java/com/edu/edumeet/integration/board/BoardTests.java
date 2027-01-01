@@ -72,6 +72,7 @@ class BoardTests {
                         .apply(springSecurity())
                         .build();
         ownerToken = TestTokens.bearer(memberRepository, jwtService, OWNER_EMAIL);
+        jdbcTemplate.update("update member set nickname = '방장' where email = ?", OWNER_EMAIL);
         Long ownerId = memberRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId();
         send(
                 post("/api/v1/classroom"),
@@ -115,7 +116,6 @@ class BoardTests {
     }
 
     @Test
-    @Disabled("#47 생성 요청 본문의 id로 기존 게시글을 덮어쓴다")
     @DisplayName("게시글 생성 요청에 기존 id를 넣어도 새 글이 생기고 기존 글은 그대로다")
     void createBoardIgnoresIdTest() throws Exception {
         Long boardId = createBoard();
@@ -124,15 +124,7 @@ class BoardTests {
                 readId(
                         send(
                                         post(boardBase),
-                                        Map.of(
-                                                "id",
-                                                boardId,
-                                                "title",
-                                                "새 글",
-                                                "content",
-                                                "새 내용",
-                                                "writer",
-                                                OWNER_EMAIL))
+                                        Map.of("id", boardId, "title", "새 글", "content", "새 내용"))
                                 .andExpect(status().isCreated()),
                         "id");
 
@@ -144,22 +136,13 @@ class BoardTests {
     }
 
     @Test
-    @Disabled("#47 생성 요청 본문의 id로 기존 카테고리를 덮어쓴다")
     @DisplayName("카테고리 생성 요청에 기존 id를 넣어도 새 카테고리가 생기고 기존 카테고리는 그대로다")
     void createCategoryIgnoresIdTest() throws Exception {
         Long categoryId = createCategory();
 
         Long createdId =
                 readId(
-                        send(
-                                        post(categoryBase),
-                                        Map.of(
-                                                "id",
-                                                categoryId,
-                                                "categoryName",
-                                                "자료실",
-                                                "createdBy",
-                                                OWNER_EMAIL))
+                        send(post(categoryBase), Map.of("id", categoryId, "categoryName", "자료실"))
                                 .andExpect(status().isCreated()),
                         "id");
 
@@ -190,9 +173,7 @@ class BoardTests {
     void modifyKeepsViewTest() throws Exception {
         Long boardId = createBoard();
 
-        send(
-                        put(boardBase + "/" + boardId),
-                        Map.of("title", "고친 글", "content", "고친 내용", "writer", OWNER_EMAIL))
+        send(put(boardBase + "/" + boardId), Map.of("title", "고친 글", "content", "고친 내용"))
                 .andExpect(status().isOk());
 
         assertThat(viewOf(boardId)).isZero();
@@ -302,16 +283,7 @@ class BoardTests {
     @Test
     @DisplayName("공지를 추천 게시글로 바꾸면 409")
     void noticeToRecommendedTest() throws Exception {
-        Map<String, Object> notice =
-                Map.of(
-                        "title",
-                        "공지",
-                        "content",
-                        "내용",
-                        "writer",
-                        OWNER_EMAIL,
-                        "boardType",
-                        "NOTICE");
+        Map<String, Object> notice = Map.of("title", "공지", "content", "내용", "boardType", "NOTICE");
         Long boardId = readId(send(post(boardBase), notice), "id");
         Map<String, Object> recommended = new HashMap<>(notice);
         recommended.put("boardType", "RECOMMENDED");
@@ -327,17 +299,7 @@ class BoardTests {
         send(get(categoryBase + "/" + MISSING_ID))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
-        send(
-                        post(boardBase),
-                        Map.of(
-                                "title",
-                                "첫 글",
-                                "content",
-                                "내용",
-                                "writer",
-                                OWNER_EMAIL,
-                                "categoryId",
-                                MISSING_ID))
+        send(post(boardBase), Map.of("title", "첫 글", "content", "내용", "categoryId", MISSING_ID))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
     }
@@ -393,6 +355,123 @@ class BoardTests {
         send(get(categoryBase + "/" + parentId)).andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("게시글과 카테고리의 작성자는 이메일로 저장되고 응답에는 닉네임이 나온다")
+    void writerNicknameTest() throws Exception {
+        Long boardId = createBoard();
+        Long categoryId = createCategory();
+        createChildCategory(categoryId);
+
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select writer from board where id = ?", String.class, boardId))
+                .isEqualTo(OWNER_EMAIL);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select created_by from board_category where id = ?",
+                                String.class,
+                                categoryId))
+                .isEqualTo(OWNER_EMAIL);
+        send(get(boardBase + "/" + boardId)).andExpect(jsonPath("$.writer").value("방장"));
+        send(get(boardBase)).andExpect(jsonPath("$.dtoList[0].writer").value("방장"));
+        send(get(categoryBase + "/" + categoryId)).andExpect(jsonPath("$.createdBy").value("방장"));
+        for (String path : List.of("", "/roots", "/" + categoryId + "/subcategories")) {
+            send(get(categoryBase + path)).andExpect(jsonPath("$[0].createdBy").value("방장"));
+        }
+    }
+
+    @Test
+    @DisplayName("게시글의 작성자 검색은 닉네임으로 찾고 이메일로는 찾지 않는다")
+    void searchByWriterTest() throws Exception {
+        createBoard();
+
+        send(get(boardBase).param("type", "w").param("keyword", "방"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+        send(get(boardBase).param("type", "w").param("keyword", OWNER_EMAIL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    @DisplayName("생성 요청의 조회수와 좋아요 수는 저장되지 않는다")
+    void createIgnoresCountsTest() throws Exception {
+        Long boardId =
+                readId(
+                        send(
+                                post(boardBase),
+                                Map.of(
+                                        "title",
+                                        "첫 글",
+                                        "content",
+                                        "내용",
+                                        "view",
+                                        9999,
+                                        "favorite",
+                                        9999)),
+                        "id");
+
+        send(get(boardBase + "/" + boardId))
+                .andExpect(jsonPath("$.view").value(1))
+                .andExpect(jsonPath("$.favorite").value(0));
+    }
+
+    @Test
+    @DisplayName("컬럼보다 긴 값, 빈 이름, 음수 기준값, 모르는 게시글 타입은 400")
+    void invalidRequestTest() throws Exception {
+        for (Map<String, Object> body :
+                List.<Map<String, Object>>of(
+                        Map.of("title", "가".repeat(51), "content", "내용"),
+                        Map.of("title", "첫 글", "content", "가".repeat(20001)),
+                        Map.of("title", "첫 글", "content", "내용", "boardType", "UNKNOWN"))) {
+            send(post(boardBase), body).andExpect(status().isBadRequest());
+        }
+        for (Map<String, Object> body :
+                List.<Map<String, Object>>of(
+                        Map.of("categoryName", " "),
+                        Map.of("categoryName", "가".repeat(256)),
+                        Map.of("categoryName", "공지", "description", "가".repeat(256)),
+                        Map.of("categoryName", "공지", "recommendThreshold", -1))) {
+            send(post(categoryBase), body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+    }
+
+    @Test
+    @DisplayName("길이 상한의 한글 내용이 저장된다")
+    void maxContentTest() throws Exception {
+        send(post(boardBase), Map.of("title", "가".repeat(50), "content", "가".repeat(20000)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("다른 클래스의 카테고리를 부모로 등록하거나 그 하위 목록을 조회하면 404")
+    void parentOfOtherClassTest() throws Exception {
+        Long categoryId = createCategory();
+        String otherBase = "/api/classes/" + createOtherClass() + "/categories";
+
+        send(post(otherBase), Map.of("categoryName", "하위", "parentId", categoryId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+        send(get(otherBase + "/" + categoryId + "/subcategories"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("다른 클래스의 경로로 삭제된 게시글을 복원하면 404이고 글은 삭제된 채다")
+    void restoreOfOtherClassTest() throws Exception {
+        Long boardId = createBoard();
+        send(delete(boardBase + "/" + boardId)).andExpect(status().isNoContent());
+
+        send(patch("/api/v1/class/" + createOtherClass() + "/boards/" + boardId + "/restore"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+
+        send(get(boardBase + "/" + boardId)).andExpect(status().isNotFound());
+    }
+
     private Long createOtherClass() throws Exception {
         send(
                 post("/api/v1/classroom"),
@@ -409,24 +488,12 @@ class BoardTests {
         return readId(
                 send(
                         post(categoryBase),
-                        Map.of(
-                                "categoryName",
-                                "하위",
-                                "createdBy",
-                                OWNER_EMAIL,
-                                "active",
-                                true,
-                                "parentId",
-                                parentId)),
+                        Map.of("categoryName", "하위", "active", true, "parentId", parentId)),
                 "id");
     }
 
     private Long createBoard() throws Exception {
-        return readId(
-                send(
-                        post(boardBase),
-                        Map.of("title", "첫 글", "content", "내용", "writer", OWNER_EMAIL)),
-                "id");
+        return readId(send(post(boardBase), Map.of("title", "첫 글", "content", "내용")), "id");
     }
 
     private Long createBoardWithAttachment() throws Exception {
@@ -438,8 +505,6 @@ class BoardTests {
                                 "첫 글",
                                 "content",
                                 "내용",
-                                "writer",
-                                OWNER_EMAIL,
                                 "boardImages",
                                 List.of(Map.of("uuid", "u-1", "fileName", "a.png")))),
                 "id");
@@ -448,15 +513,7 @@ class BoardTests {
     private Long createCategory() throws Exception {
         Long categoryId =
                 readId(
-                        send(
-                                post(categoryBase),
-                                Map.of(
-                                        "categoryName",
-                                        "공지",
-                                        "createdBy",
-                                        OWNER_EMAIL,
-                                        "active",
-                                        true)),
+                        send(post(categoryBase), Map.of("categoryName", "공지", "active", true)),
                         "id");
         assertThat(
                         jdbcTemplate.queryForObject(

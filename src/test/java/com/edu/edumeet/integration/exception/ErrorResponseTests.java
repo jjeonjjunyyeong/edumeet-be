@@ -109,7 +109,7 @@ class ErrorResponseTests {
     void validationTest() throws Exception {
         JsonNode body =
                 assertProblem(
-                        send(HttpMethod.POST, REPLIES, token, "{\"boardId\":1,\"replayer\":\"a\"}"),
+                        send(HttpMethod.POST, REPLIES, token, "{}"),
                         HttpStatus.BAD_REQUEST,
                         "INVALID_INPUT",
                         "입력값이 올바르지 않습니다.");

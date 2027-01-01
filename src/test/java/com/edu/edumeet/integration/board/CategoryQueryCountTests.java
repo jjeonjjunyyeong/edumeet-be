@@ -124,7 +124,6 @@ class CategoryQueryCountTests {
     private Long createCategory(String base, String name, Long parentId) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("categoryName", name);
-        body.put("createdBy", OWNER_EMAIL);
         body.put("active", true);
         body.put("parentId", parentId);
         return objectMapper
