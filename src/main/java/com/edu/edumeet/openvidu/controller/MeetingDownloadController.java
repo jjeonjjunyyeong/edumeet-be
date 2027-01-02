@@ -39,7 +39,7 @@ public class MeetingDownloadController {
             @Parameter(description = "미팅 ID", required = true) @PathVariable Long meetingId,
             @AuthenticationPrincipal LoginMember member) {
 
-        log.info("미팅 파일 다운로드 요청 - 미팅 ID: {}, 사용자: {}", meetingId, member.email());
+        log.info("미팅 파일 다운로드 요청 - 미팅 ID: {}, 사용자 ID: {}", meetingId, member.memberId());
 
         // 파일 다운로드 스트림과 메타데이터 조회
         MeetingFileService.FileDownloadInfo downloadInfo =
@@ -85,7 +85,7 @@ public class MeetingDownloadController {
             @Parameter(description = "미팅 ID", required = true) @PathVariable Long meetingId,
             @AuthenticationPrincipal LoginMember member) {
 
-        log.info("미팅 파일 정보 조회 요청 - 미팅 ID: {}, 사용자: {}", meetingId, member.email());
+        log.info("미팅 파일 정보 조회 요청 - 미팅 ID: {}, 사용자 ID: {}", meetingId, member.memberId());
 
         MeetingFileService.FileInfo fileInfo =
                 meetingFileService.getMeetingFileInfo(meetingId, member.memberId());

@@ -1,6 +1,7 @@
 package com.edu.edumeet.integration.meeting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -16,6 +17,7 @@ import com.edu.edumeet.config.jwt.JwtService;
 import com.edu.edumeet.member.repository.MemberRepository;
 import com.edu.edumeet.openvidu.domain.Meeting;
 import com.edu.edumeet.openvidu.repository.MeetingRepository;
+import com.edu.edumeet.openvidu.service.OpenviduService;
 import com.edu.edumeet.support.TestTokens;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,6 +39,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -65,6 +68,8 @@ class MeetingTests {
     @Autowired private ClassRepository classRepository;
 
     @Autowired private MeetingRepository meetingRepository;
+
+    @MockitoSpyBean private OpenviduService openviduService;
 
     @Autowired private EntityManager entityManager;
 
@@ -196,7 +201,6 @@ class MeetingTests {
     }
 
     @Test
-    @Disabled("#42 강의 종료에 권한 검사가 없다")
     @DisplayName("반 학생이 강의를 종료하면 403이고 강의는 계속된다")
     void studentEndTest() throws Exception {
         Long classId = createClass();
@@ -210,7 +214,6 @@ class MeetingTests {
     }
 
     @Test
-    @Disabled("#42 강의 종료에 권한 검사가 없다")
     @DisplayName("반 밖의 회원이 강의를 종료하면 403이고 강의는 계속된다")
     void outsiderEndTest() throws Exception {
         Long classId = createClass();
@@ -223,7 +226,6 @@ class MeetingTests {
     }
 
     @Test
-    @Disabled("#10 강의 생성이 삭제된 반을 거르지 않는다")
     @DisplayName("삭제된 반에서 토큰을 요청하면 404이고 강의 행이 생기지 않는다")
     void tokenInDeletedClassTest() throws Exception {
         Long classId = createClass();
@@ -235,7 +237,6 @@ class MeetingTests {
     }
 
     @Test
-    @Disabled("#10 강의 목록이 삭제된 반을 거르지 않는다")
     @DisplayName("삭제된 반의 강의 목록을 조회하면 404")
     void listInDeletedClassTest() throws Exception {
         Long classId = createClass();
@@ -245,7 +246,6 @@ class MeetingTests {
     }
 
     @Test
-    @Disabled("#10 요약 조회가 삭제된 반을 거르지 않는다")
     @DisplayName("삭제된 반의 요약을 조회하면 404")
     void summaryInDeletedClassTest() throws Exception {
         Long classId = createClass();
@@ -287,6 +287,43 @@ class MeetingTests {
         send(outsiderToken, get(BASE + "/" + classId))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @DisplayName("입장 토큰 요청에 반이나 제목이 없거나 길이를 넘으면 400이고 강의 행이 생기지 않는다")
+    void invalidTokenRequestTest() throws Exception {
+        Long classId = createClass();
+        Map<String, Map<String, Object>> invalid =
+                Map.of(
+                        "classId",
+                        Map.of("title", "1교시"),
+                        "title",
+                        Map.of("classId", classId, "title", "가".repeat(101)),
+                        "description",
+                        Map.of("classId", classId, "title", "1교시", "description", "가".repeat(501)));
+
+        for (var entry : invalid.entrySet()) {
+            send(ownerToken, post(BASE + "/token"), entry.getValue())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value(entry.getKey()));
+        }
+        send(ownerToken, post(BASE + "/token"), Map.of("classId", classId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("title"));
+
+        assertThat(meetingRepository.findAllSortedByNullFirst(classId)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("방 정보는 로그인한 회원이면 조회하고 방이 없으면 404")
+    void roomInfoTest() throws Exception {
+        doReturn(Map.of("name", "1교시")).when(openviduService).getRoomInfo("1교시");
+        doReturn(null).when(openviduService).getRoomInfo("없는 방");
+
+        send(outsiderToken, get(BASE + "/room/{roomName}", "1교시")).andExpect(status().isOk());
+        send(outsiderToken, get(BASE + "/room/{roomName}", "없는 방"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEETING_NOT_FOUND"));
     }
 
     private Long createClass() throws Exception {

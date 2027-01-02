@@ -39,7 +39,7 @@ public class MeetingSummaryService {
         log.info("ClassRepository 확인 중...");
         ClassRoom classRoom =
                 classRepository
-                        .findById(classId)
+                        .findByIdAndIsDeletedFalse(classId)
                         .orElseThrow(() -> new EduMeetException(ErrorCode.CLASS_NOT_FOUND));
         log.info("클래스 조회 성공: {}", classRoom.getTitle());
 

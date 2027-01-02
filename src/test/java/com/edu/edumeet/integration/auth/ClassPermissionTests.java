@@ -22,10 +22,13 @@ import com.edu.edumeet.homework.infrastructure.AssignmentJpaEntity;
 import com.edu.edumeet.homework.infrastructure.AssignmentJpaRepository;
 import com.edu.edumeet.member.domain.Member;
 import com.edu.edumeet.member.repository.MemberRepository;
+import com.edu.edumeet.openvidu.domain.Meeting;
+import com.edu.edumeet.openvidu.repository.MeetingRepository;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaEntity;
 import com.edu.edumeet.reply.infrastructure.ReplyJpaRepository;
 import com.edu.edumeet.support.TestTokens;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -260,7 +263,19 @@ class ClassPermissionTests {
                             "",
                             403,
                             403,
-                            200));
+                            200),
+                    new Permission(
+                            "POST /api/v1/meetingroom/token",
+                            "{\"title\": \"1교시\", \"classId\": {classId}}",
+                            403,
+                            200,
+                            200),
+                    new Permission("PATCH /api/v1/meetingroom/{meetingId}", "", 403, 403, 200),
+                    new Permission("GET /api/v1/meetingroom/{classId}", "", 403, 200, 200),
+                    new Permission("GET /api/v1/meeting/files/info/{meetingId}", "", 403, 200, 200),
+                    new Permission(
+                            "GET /api/v1/meeting/files/exists/{meetingId}", "", 403, 200, 200),
+                    new Permission("GET /api/v1/meeting/summary/{classId}", "", 403, 200, 200));
 
     private static final List<Permission> STUDENT_OWN =
             PERMISSIONS.stream()
@@ -290,6 +305,8 @@ class ClassPermissionTests {
 
     @Autowired private AssignmentJpaRepository assignmentRepository;
 
+    @Autowired private MeetingRepository meetingRepository;
+
     @Autowired private EntityManager entityManager;
 
     private MockMvc mockMvc;
@@ -305,6 +322,7 @@ class ClassPermissionTests {
     private BoardJpaEntity deletedBoard;
     private Long replyId;
     private Long assignmentId;
+    private Long meetingId;
     private Long deletedAssignmentId;
 
     @BeforeEach
@@ -338,6 +356,15 @@ class ClassPermissionTests {
         deletedBoard = saveStudentBoard();
         deletedBoard.markDeleted();
         assignmentId = saveAssignment().getId();
+        meetingId =
+                meetingRepository
+                        .save(
+                                Meeting.builder()
+                                        .classRoom(classRoom)
+                                        .title("1교시")
+                                        .startTime(LocalDateTime.of(2026, 1, 5, 9, 0))
+                                        .build())
+                        .getId();
         AssignmentJpaEntity deletedAssignment = saveAssignment();
         deletedAssignment.delete();
         deletedAssignmentId = deletedAssignment.getId();
@@ -444,12 +471,16 @@ class ClassPermissionTests {
                         .replace("{deletedBoardId}", deletedBoard.getId().toString())
                         .replace("{replyId}", replyId.toString())
                         .replace("{assignmentId}", assignmentId.toString())
-                        .replace("{deletedAssignmentId}", deletedAssignmentId.toString());
+                        .replace("{deletedAssignmentId}", deletedAssignmentId.toString())
+                        .replace("{meetingId}", meetingId.toString());
         return mockMvc.perform(
                 request(HttpMethod.valueOf(endpoint[0]), path)
                         .header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(permission.body()));
+                        .content(
+                                permission
+                                        .body()
+                                        .replace("{classId}", classRoom.getId().toString())));
     }
 
     private record Permission(String endpoint, String body, int outsider, int student, int owner) {}

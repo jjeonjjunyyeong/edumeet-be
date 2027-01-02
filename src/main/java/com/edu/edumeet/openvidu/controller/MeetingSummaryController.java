@@ -7,7 +7,9 @@ import java.util.HashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,6 +22,7 @@ public class MeetingSummaryController {
     private final MeetingSummaryService meetingSummaryService;
 
     @PostMapping("/summary/{classId}")
+    @PreAuthorize("hasRole('SUMMARY_SERVICE')")
     public ResponseEntity<Map<String, Object>> uploadSummary(
             @PathVariable("classId") Long classId,
             @RequestParam("class_id") String classIdParam,
@@ -114,10 +117,11 @@ public class MeetingSummaryController {
 
         log.info("요약본 업로드 성공 - classId: {}, 결과: {}", classId, uploadResult);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/summary/{classId}")
+    @PreAuthorize("@classAuthorization.isMember(#classId, principal.memberId)")
     public ResponseEntity<Map<String, Object>> getSummary(@PathVariable("classId") Long classId) {
 
         log.info("요약본 조회 요청 - classId: {}", classId);

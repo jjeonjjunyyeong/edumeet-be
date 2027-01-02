@@ -35,6 +35,8 @@ spring:
 edumeet:
   upload:
     path: build/test-upload
+  summary:
+    service-key: test-summary-service-key
 
 front:
   url: http://localhost:3000
